@@ -8,6 +8,7 @@ const {
   maxSteps,
   InvalidStepCount,
   LocalCommands,
+  oneAtATime,
 } = require("./commands");
 const { View, desktopTool } = require("./zoom");
 
@@ -226,17 +227,14 @@ class ChatCompletions {
           this.done(answer);
           return;
         }
-        if (
-          dialogue ||
-          message.tool_calls.length !== 1 ||
-          !message.tool_calls[0]?.id ||
-          message.tool_calls[0].function?.name !== tool.name
-        )
-          throw Error("Unsupported tool request.");
-        const call = message.tool_calls[0];
-        if (typeof call.id !== "string" || seen.has(call.id))
-          throw Error("Paused · Duplicate tool request.");
-        seen.add(call.id);
+        const [call, ...others] = message.tool_calls;
+        for (const each of message.tool_calls) {
+          if (dialogue || !each?.id || each.function?.name !== tool.name)
+            throw Error("Unsupported tool request.");
+          if (typeof each.id !== "string" || seen.has(each.id))
+            throw Error("Paused · Duplicate tool request.");
+          seen.add(each.id);
+        }
         let parsed;
         try {
           parsed = JSON.parse(call.function.arguments);
@@ -269,11 +267,19 @@ class ChatCompletions {
           : await view.act(next.steps);
         if (turn.signal.aborted) return;
         messages.at(-1).content.splice(1);
-        messages.push(message, {
-          role: "tool",
-          tool_call_id: call.id,
-          content: result || "Executed",
-        });
+        messages.push(
+          message,
+          {
+            role: "tool",
+            tool_call_id: call.id,
+            content: result || "Executed",
+          },
+          ...others.map(({ id }) => ({
+            role: "tool",
+            tool_call_id: id,
+            content: oneAtATime,
+          })),
+        );
       }
       throw Error("Paused after 20 steps.");
     } catch (e) {
