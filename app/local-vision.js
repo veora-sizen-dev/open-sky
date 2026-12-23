@@ -59,8 +59,10 @@ const strict = (client) => ({
       properties: {
         steps: {
           type: "array",
+          // It plans badly without seeing what its first step did, and fills a
+          // longer list with the same click.
           minItems: 1,
-          maxItems: 4,
+          maxItems: 1,
           items: {
             anyOf: [
               step(["click", "double_click", "right_click"], point),
@@ -119,6 +121,25 @@ const repeats = (before, now) =>
       Math.abs((step.y ?? 0) - (old.y ?? 0)) <= 25
     );
   });
+
+// It did this just now, or it goes back and forth between the same two steps.
+// The same click or text again is one too many. Pressing Tab or scrolling a few
+// times can be what somebody asked for. Waiting in between makes no difference.
+const waits = (steps) => steps.every(({ action }) => action === "wait");
+const stuck = (past, now) => {
+  const before = waits(now) ? past : past.filter((steps) => !waits(steps));
+  const most = now.some(({ action }) => /click|^(?:type|open)$/.test(action))
+    ? 1
+    : 5;
+  const last = before.slice(-most);
+  return (
+    (last.length === most && last.every((steps) => repeats(steps, now))) ||
+    (before.length > 2 &&
+      repeats(before.at(-2), now) &&
+      repeats(before.at(-3), before.at(-1)) &&
+      !repeats(before.at(-1), now))
+  );
+};
 
 // A point request can only draw a label. Never turn a guessed position into a click.
 function marker(content, text) {
@@ -343,8 +364,8 @@ class LocalVision {
       let box,
         rejected = false,
         acted = false,
-        last,
         retry;
+      const past = [];
       for (let i = 0; i < 20; i++) {
         this.arm();
         this.status(dialogue ? "Thinking locally…" : "Looking…");
@@ -456,15 +477,14 @@ class LocalVision {
         // Compare full-screen coordinates, even when the model used a
         // close-up for one of the attempts. Never repeat an uncertain click.
         const comparison = this.here && view.forComparison(checked);
-        if (this.here && last && repeats(last, comparison))
+        if (this.here && stuck(past, comparison))
           return this.answer(
             text,
             "Opensky did the first part, but can’t tell if it’s finished. Check the screen, then ask for the next step.",
           );
-        last = comparison;
         const result = await view.act(checked);
         if (signal.aborted) return;
-        if (view.unsent) last = null;
+        if (!view.unsent) past.push(comparison);
         acted = true;
         if (result) messages.push({ role: "user", content: result });
       }

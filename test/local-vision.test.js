@@ -450,6 +450,89 @@ test("the private model never repeats a click, or claims that it worked", async 
   assert.match(done[0], /can’t tell if it’s finished/);
 });
 
+test("the private model looks again after every step", async () => {
+  const add = { action: "click", x: 64, y: 252, effect: "none" };
+  const { client, requests } = onDevice([
+    { kind: "task" },
+    { steps: [add] },
+    { answer: "Done" },
+  ]);
+  await client.ask("Add bananas to my cart");
+  // Its server only accepts one step, so a list can't hold the same click twice.
+  const [, steps] = requests[1].response_format.json_schema.schema.anyOf;
+  assert.equal(steps.properties.steps.maxItems, 1);
+});
+
+test("the private model stops when it goes back and forth", async () => {
+  const click = (x) => ({ action: "click", x, y: 225, effect: "none" });
+  const say = { action: "type", text: "The draft is ready.", effect: "none" };
+  for (const [one, two] of [
+    [click(938), click(905)],
+    [say, click(957)],
+  ]) {
+    const near = two.x ? { ...two, x: two.x + 9 } : two;
+    const { client, errors, done, actions } = onDevice([
+      { kind: "task" },
+      ...[one, two, one, near].map((step) => ({ steps: [step] })),
+    ]);
+    await client.ask("Make Chrome my default browser");
+    assert.deepEqual(errors, []);
+    assert.deepEqual(actions, [one, two, one]);
+    assert.match(done[0], /can’t tell if it’s finished/);
+  }
+});
+
+test("the private model can press a key or scroll a few times", async () => {
+  const tab = { action: "press", text: "tab", effect: "none" };
+  const down = { action: "scroll", dy: 600, effect: "none" };
+  for (const step of [tab, down])
+    for (const [times, end] of [
+      [3, /^Done$/],
+      [5, /^Done$/],
+      [6, /can’t tell if it’s finished/],
+    ]) {
+      const { client, errors, done, actions } = onDevice([
+        { kind: "task" },
+        ...Array(times).fill({ steps: [step] }),
+        { answer: "Done" },
+      ]);
+      await client.ask("Go on");
+      assert.deepEqual(errors, []);
+      assert.deepEqual(actions, Array(Math.min(times, 5)).fill(step));
+      assert.match(done[0], end);
+    }
+});
+
+test("waiting doesn't let the private model repeat a click", async () => {
+  const add = { action: "click", x: 64, y: 252, effect: "none" };
+  const wait = { action: "wait", effect: "none" };
+  const { client, errors, done, actions } = onDevice([
+    { kind: "task" },
+    ...[add, wait, wait, add].map((step) => ({ steps: [step] })),
+  ]);
+  await client.ask("Add bananas to my cart");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(
+    actions.map(({ action }) => action),
+    ["click", "wait", "wait"],
+  );
+  assert.match(done[0], /can’t tell if it’s finished/);
+});
+
+test("the private model may come back to a button when something else changed", async () => {
+  const step = (x) => ({ action: "click", x, y: 225, effect: "none" });
+  const path = [100, 500, 100, 800].map(step);
+  const { client, errors, done, actions } = onDevice([
+    { kind: "task" },
+    ...path.map((step) => ({ steps: [step] })),
+    { answer: "Done" },
+  ]);
+  await client.ask("Turn on both options");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(actions, path);
+  assert.deepEqual(done, ["Done"]);
+});
+
 test("the private model may choose a click again that wasn't sent", async () => {
   const reply = {
     steps: [{ action: "click", x: 500, y: 500, effect: "none" }],
