@@ -1,5 +1,6 @@
-// GNOME Wayland only lets an app see the screen or send input through the
-// desktop portal. One helper holds that session, so the person approves once.
+// Wayland desktops only let an app see the screen or send input through the
+// desktop portal. GNOME and COSMIC (Pop!_OS) both serve it; one helper holds
+// that session, so the person approves once.
 const { spawn: start } = require("node:child_process");
 const path = require("node:path");
 
@@ -28,14 +29,15 @@ const symbols = {
 };
 
 function isGnomeWayland(env) {
+  const desktops = (env.XDG_CURRENT_DESKTOP || "").split(":");
   return Boolean(
     env.WAYLAND_DISPLAY &&
     !env.HYPRLAND_INSTANCE_SIGNATURE &&
-    (env.XDG_CURRENT_DESKTOP || "").split(":").includes("GNOME"),
+    (desktops.includes("GNOME") || desktops.includes("COSMIC")),
   );
 }
 
-// GNOME and Hyprland both position Opensky's windows through XWayland.
+// GNOME, COSMIC and Hyprland all position Opensky's windows through XWayland.
 function usesX11Overlay(env, platform = process.platform) {
   return (
     platform === "linux" &&

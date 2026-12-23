@@ -416,9 +416,13 @@ class Desktop:
             CAST, "OpenPipeWireRemote", V("(oa{sv})", (self.session, {})), fds=True
         )
         fd = fds.get(reply.unpack()[0])
+        # Accept whatever format and refresh rate the compositor offers.
+        # COSMIC streams at 60 Hz, which the old max-framerate=30/1 cap
+        # rejected with "no more output formats". videoconvert normalises
+        # any source format to the BGRA the frame reader expects.
         self.pipeline = Gst.parse_launch(
             "pipewiresrc fd=%d path=%d always-copy=true ! "
-            "video/x-raw,format=(string){BGRx,BGRA},max-framerate=30/1 ! "
+            "video/x-raw ! videoconvert ! video/x-raw,format=BGRA ! "
             "appsink name=screen max-buffers=1 drop=true sync=false "
             "emit-signals=true" % (fd, self.node)
         )
@@ -479,17 +483,25 @@ class Desktop:
         GLib.timeout_add(15, ready)
 
     def idle(self):
-        reply = self.bus.call_sync(
-            IDLE,
-            "/org/gnome/Mutter/IdleMonitor/Core",
-            IDLE,
-            "GetIdletime",
-            None,
-            None,
-            0,
-            1000,
-            None,
-        )
+        # Mutter's IdleMonitor exists only on GNOME. On COSMIC (and any
+        # other portal backend) report "idle forever" so poll() keeps
+        # running and never mistakes the absence of the service for a
+        # human pressing keys. Human-takeover detection degrades to the
+        # pointer/frame checks instead of raising on every poll.
+        try:
+            reply = self.bus.call_sync(
+                IDLE,
+                "/org/gnome/Mutter/IdleMonitor/Core",
+                IDLE,
+                "GetIdletime",
+                None,
+                None,
+                0,
+                1000,
+                None,
+            )
+        except GLib.Error:
+            return 1e9
         return reply.unpack()[0] / 1000
 
     def poll(self):

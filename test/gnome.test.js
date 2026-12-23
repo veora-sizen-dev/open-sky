@@ -74,6 +74,19 @@ test("use the portal on GNOME Wayland only", () => {
   assert(linux({ ...wayland, XDG_CURRENT_DESKTOP: "GNOME" }).gnome);
 });
 
+test("COSMIC on Pop!_OS uses the portal too", () => {
+  const wayland = { WAYLAND_DISPLAY: "wayland-1" };
+  assert(isGnomeWayland({ ...wayland, XDG_CURRENT_DESKTOP: "COSMIC" }));
+  assert(linux({ ...wayland, XDG_CURRENT_DESKTOP: "COSMIC" }).gnome);
+  assert(
+    !isGnomeWayland({
+      ...wayland,
+      XDG_CURRENT_DESKTOP: "COSMIC",
+      HYPRLAND_INSTANCE_SIGNATURE: "x",
+    }),
+  );
+});
+
 test("only GNOME uses a movable utility bar and a toolbar overlay", () => {
   const env = { WAYLAND_DISPLAY: "wayland-0", XDG_CURRENT_DESKTOP: "GNOME" };
   assert.deepEqual(linux(env).windowTypes, {

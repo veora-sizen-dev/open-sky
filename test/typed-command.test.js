@@ -164,12 +164,28 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
     createRequire(main),
     path.dirname(main),
     fakeBar,
-    options.platform
-      ? Object.create(process, {
-          platform: { value: options.platform },
-          env: { value: {} },
-        })
-      : process,
+    // Never inherit the host desktop: on a GNOME/COSMIC machine the real
+    // env would trigger the X11 relaunch before handlers register.
+    Object.create(process, {
+      platform: { value: options.platform ?? process.platform },
+      env: {
+        value: Object.fromEntries(
+          Object.entries(process.env).filter(
+            ([name]) =>
+              ![
+                "WAYLAND_DISPLAY",
+                "DISPLAY",
+                "XDG_CURRENT_DESKTOP",
+                "XDG_SESSION_TYPE",
+                "HYPRLAND_INSTANCE_SIGNATURE",
+                "NIRI_SOCKET",
+                "SWAYSOCK",
+                "OPENSKY_WAYLAND_LOCAL",
+              ].includes(name),
+          ),
+        ),
+      },
+    }),
   );
   const [command] = ipcMain.listeners("command");
   const submit = (event, input, editor) =>
