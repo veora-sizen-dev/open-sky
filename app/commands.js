@@ -357,6 +357,21 @@ class UnsupportedCommand extends Error {
   }
 }
 
+// The same actions in nearly the same places.
+const repeats = (before, now) =>
+  before.length === now.length &&
+  now.every((step, i) => {
+    const old = before[i];
+    return (
+      step.action === old.action &&
+      step.ref === old.ref &&
+      step.text === old.text &&
+      step.dy === old.dy &&
+      Math.abs((step.x ?? 0) - (old.x ?? 0)) <= 25 &&
+      Math.abs((step.y ?? 0) - (old.y ?? 0)) <= 25
+    );
+  });
+
 // Only a client with the person's permission and a one-use observation can
 // resolve a reference. Raw references must never reach the input executor.
 const supportsReferences = (client) =>
@@ -495,6 +510,7 @@ module.exports = {
   shortcutHint,
   supportsReferences,
   usesReference,
+  repeats,
   referenceStep,
   modelSteps,
   modelTool,

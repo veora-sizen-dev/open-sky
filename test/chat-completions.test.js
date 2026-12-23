@@ -412,3 +412,77 @@ test("a server's own error never blames the model", async () => {
     assert.deepEqual([calls, errors], [1, [message]]);
   }
 });
+
+test("an AI that does the same thing over and over is stopped", async () => {
+  const click = (x) => ({ action: "click", x, y: 257, effect: "none" });
+  const down = { action: "scroll", dy: 600, effect: "none" };
+  const type = { action: "type", text: "The draft is ready.", effect: "none" };
+  const press = (text) => ({ action: "press", text, effect: "none" });
+  const unsure = /can’t tell if it’s finished/;
+  const loop = (plans) => (round) => plans[round % plans.length];
+  for (const [plan, runs] of [
+    // One more bottle of milk every time, in nearly the same place.
+    [(round) => [click(57 + (round % 3))], 12],
+    // Something else came in between.
+    [(round) => [round === 2 ? type : click(57)], 6],
+    // Typing the same again and again is never what somebody wants.
+    [loop([[type]]), 5],
+    // The same two in turns: ten rounds, then the first one a sixth time.
+    [loop([[type], [click(970)]]), 10],
+    [loop([[click(57), click(480)]]), 5],
+    // The same value in one cell after another.
+    [loop([[type, press("tab")]]), 12],
+    [loop([[type, press("down")]]), 12],
+    // Enter can send it, so that isn't the next cell.
+    [loop([[type, press("enter")]]), 5],
+    // Reading a long page is no loop, and neither is a list of different things.
+    [loop([[down]]), 20],
+    [(round) => [click(40 * round)], 20],
+  ]) {
+    const errors = [],
+      acted = [],
+      done = [];
+    let calls = 0;
+    const client = makeClient(async () => {
+      const steps = plan(calls);
+      const reply = await toolResponse(JSON.stringify({ steps })).json();
+      reply.choices[0].message.tool_calls[0].id = "call-" + calls++;
+      return Response.json(reply);
+    }, errors);
+    client.act = async (steps) => void acted.push(steps);
+    client.done = (text) => done.push(text);
+    await client.ask("Add milk and bananas to my cart");
+    assert.equal(acted.length, runs);
+    if (runs === 20) assert.deepEqual(errors, ["Paused after 20 steps."]);
+    else {
+      assert.deepEqual(errors, []);
+      assert.match(done[0], unsure);
+      // The next request can continue from here.
+      assert.match(client.history.at(-1).content, unsure);
+    }
+  }
+});
+
+test("steps that weren’t sent don’t count as repeated", async () => {
+  const steps = [{ action: "click", x: 57, y: 257, effect: "none" }];
+  let calls = 0,
+    ran = 0;
+  const client = makeClient(async () => {
+    if (calls === 9)
+      return Response.json({ choices: [{ message: { content: "Done." } }] });
+    const reply = await toolResponse(JSON.stringify({ steps })).json();
+    reply.choices[0].message.tool_calls[0].id = "call-" + calls++;
+    return Response.json(reply);
+  }, []);
+  const done = [];
+  client.done = (text) => done.push(text);
+  client.bind = () => {
+    const unsent = calls % 2 === 0;
+    return Object.assign(async () => void (unsent || ran++), {
+      unsent: () => unsent,
+    });
+  };
+  await client.ask("Skip four songs");
+  assert.equal(ran, 4);
+  assert.deepEqual(done, ["Done."]);
+});
