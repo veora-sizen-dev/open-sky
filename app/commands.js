@@ -15,6 +15,7 @@ const programs = {
   spotify: ["Spotify", "spotify:"],
   chrome: ["Google Chrome"],
   slack: ["Slack", "slack:"],
+  discord: ["Discord", "discord:"],
   textedit: ["TextEdit", "notepad.exe"],
   notepad: ["TextEdit", "notepad.exe"],
 };
@@ -52,7 +53,7 @@ function appName(text) {
 }
 // Keep the initial instructions and first-call correction in sync.
 const openHint =
-  "Use open only for listed app and folder names. It cannot search. For an unlisted app, use a clearly identified icon on the current screen or explain the limitation. Never substitute a different app.";
+  "Use open only for listed app and folder names. It cannot search. For an unlisted app, use a clearly identified icon on the current screen or explain the limitation. Never substitute a different app. For a website, open browser, press primary+l, type its address and press enter.";
 const shortcutHint =
   "Use press for one key or chord such as down, enter, primary+l or primary+c. Modifiers (primary for Cmd or Ctrl, ctrl, alt, shift, meta) cannot be pressed alone.";
 
@@ -345,17 +346,33 @@ const tool = {
     },
   },
 };
-// Only these validation errors may request a new plan before dispatch.
-// A view boundary or driver failure must never request another click.
-class InvalidPosition extends Error {}
-class InvalidStepCount extends Error {}
-class InvalidEffect extends Error {}
-class UnsupportedCommand extends Error {
+// Only these validation errors may request a new plan before dispatch. The hint
+// tells the model what to change. A reference to a control, a view boundary or a
+// driver failure must never request another click.
+class InvalidPlan extends Error {
   constructor(message, hint) {
     super(message);
     this.hint = hint;
   }
 }
+class InvalidPosition extends InvalidPlan {
+  constructor(message) {
+    super(
+      message,
+      "Give x and y from 0 to 1000 on the latest image. For copy_region give x, y, w and h of the requested image. To copy text, use the app's Copy command. If the target is unclear, ask the user.",
+    );
+  }
+}
+class InvalidStepCount extends InvalidPlan {}
+class InvalidEffect extends InvalidPlan {
+  constructor(message) {
+    super(
+      message,
+      "Give every step an effect from the list, also a label or a box. Use none if it causes nothing.",
+    );
+  }
+}
+class UnsupportedCommand extends InvalidPlan {}
 
 // Only a client with the person's permission and a one-use observation can
 // resolve a reference. Raw references must never reach the input executor.
@@ -421,14 +438,21 @@ function validate(steps) {
   if (!Array.isArray(steps) || !steps.length || steps.length > maxSteps)
     throw new InvalidStepCount(`Expected 1–${maxSteps} actions`);
   for (const s of steps) {
-    if (!s || usesReference(s) || !actions.includes(s.action))
-      throw Error("Unsupported action");
+    if (usesReference(s)) throw Error("Unsupported action");
+    if (!s || !actions.includes(s.action))
+      throw new InvalidPlan(
+        "Unsupported action",
+        "Use only the actions that the tool lists.",
+      );
     const { action: a, x, y, w, h } = s;
     if (
       ["open", "type", "press", "label"].includes(a) &&
       (typeof s.text !== "string" || !s.text || s.text.length > 5000)
     )
-      throw Error("Invalid text");
+      throw new InvalidPlan(
+        "Invalid text",
+        "open, type, press and label need text, up to 5000 characters.",
+      );
     if (a === "open") {
       const name = appName(s.text);
       if (!appNames.includes(name))
@@ -441,12 +465,18 @@ function validate(steps) {
         throw new UnsupportedCommand("Unsupported shortcut", shortcutHint);
     }
     if (a === "scroll" && (!Number.isInteger(s.dy) || Math.abs(s.dy) > 3000))
-      throw Error("Invalid scroll amount");
+      throw new InvalidPlan(
+        "Invalid scroll amount",
+        "Give dy as a whole number from -3000 to 3000.",
+      );
     if (
       a === "record" &&
       (!Number.isInteger(s.seconds) || s.seconds < 1 || s.seconds > 15)
     )
-      throw Error("Record 1–15 seconds");
+      throw new InvalidPlan(
+        "Record 1–15 seconds",
+        "Give seconds as a whole number.",
+      );
     if (
       ["move", "label", "line", "box", "copy_region"].includes(a) ||
       x != null ||
@@ -463,7 +493,10 @@ function validate(steps) {
     ) {
       if (a === "copy_region" && (w == null || h == null))
         throw new InvalidPosition("Invalid region");
-      throw Error("Invalid region");
+      throw new InvalidPlan(
+        "Invalid region",
+        "Give x, y, w and h from 0 to 1000, with w and h above 0 and the whole region inside the image.",
+      );
     }
   }
   return steps;
@@ -487,6 +520,7 @@ module.exports = {
   LocalCommands,
   programs,
   folders,
+  InvalidPlan,
   InvalidPosition,
   InvalidStepCount,
   InvalidEffect,

@@ -37,11 +37,13 @@ Opensky can click and type in apps with your desktop permissions. A model can mi
 | Google AI Studio without Live | Whisper transcribes speech on this computer. For model requests, Google receives your text, recent conversation, tool results and a current screenshot. On the free plan, Google may use what you send to improve its products. |
 | [OpenAI-compatible API](#custom-gateways) | The server you choose receives your prompt or transcript, custom instructions, recent conversation, tool results and current screenshots. Whisper processes microphone audio locally. Exact built-in commands bypass the server. |
 | Vercel AI Gateway | The model list comes from Vercel’s public catalog without credentials. Whisper transcribes speech on this computer. For model requests, Vercel and the selected upstream provider receive your text, recent conversation, tool results and a current screenshot. Exact built-in commands bypass the gateway. |
-| DeepSeek API | Whisper transcribes speech on this computer. For model requests, DeepSeek receives your text, recent conversation, tool results and a current screenshot. If a desktop call lacks a list of one to eight actions, Opensky can resend that same view once to DeepSeek to request a correction. Your key is used to list models. Exact built-in commands bypass DeepSeek. |
+| DeepSeek API | Whisper transcribes speech on this computer. For model requests, DeepSeek receives your text, recent conversation, tool results and a current screenshot. Your key is used to list models. Exact built-in commands bypass DeepSeek. |
 | OpenRouter API | OpenRouter and the providers it routes to receive text and screenshots. On macOS and Windows, Whisper transcribes speech on this computer. On Linux, they also receive voice clips if the model accepts audio. Opensky uses OpenRouter’s public catalog to list models. |
 | TrustedRouter API | Opensky uses TrustedRouter’s public model catalog without credentials. For model requests, TrustedRouter and the model provider receive your prompt or transcript, custom instructions, recent conversation, tool results and current screenshots. Whisper transcribes microphone audio on this computer. Exact built-in commands bypass the gateway. |
 | Gemini Live · Google AI Studio | Google receives your microphone audio and updates from your selected screen throughout a listening session. |
 | Gemini Live · OpenRouter | OpenRouter and Google receive the same kinds of audio and screen updates. |
+
+If an AI behind an API key or your own server sends steps that Opensky can’t run, Opensky can send that same view to the same service once more to ask for a corrected plan.
 
 ### Custom gateways
 
@@ -141,7 +143,7 @@ Opensky decides on this computer, using:
 - the app in front. Return runs a command in a terminal and sends a message in a chat app
 - the key, such as Delete in File Explorer or Command + Delete
 
-A model must also say what each step causes. If any step omits that information or names an unknown effect, Opensky rejects the whole group before acting. ChatGPT can then send one corrected group, which goes through every check again. A declared effect can only add a question. Opensky still checks the app and the control independently.
+A model must also say what each step causes. If any step omits that information or names an unknown effect, Opensky rejects the whole group before acting. ChatGPT, the private AI, an AI behind an API key or your own server can then send one corrected group, which goes through every check again. A declared effect can only add a question. Opensky still checks the app and the control independently.
 
 **This can still miss something.** A page can give a button a harmless name, or draw one Opensky can’t read. If it can’t read the button, a model that was tricked by the page could call the click harmless. **Every click and keystroke** asks before each click, text entry, recording, copied screen region and most shortcuts. Use it for anything sensitive. **Never** turns the questions off. A misread request or malicious page could then trigger an action you didn’t intend.
 

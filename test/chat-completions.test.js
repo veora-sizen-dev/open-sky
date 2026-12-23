@@ -110,6 +110,7 @@ test("truncated JSON text never reaches the final answer or history", async () =
   assert.deepEqual(errors, ["The model sent an invalid response."]);
 });
 
+let calls = 0;
 function toolResponse(args, finish_reason) {
   return Response.json({
     choices: [
@@ -119,7 +120,7 @@ function toolResponse(args, finish_reason) {
           role: "assistant",
           tool_calls: [
             {
-              id: "call-1",
+              id: "call-" + ++calls,
               type: "function",
               function: { name: "desktop", arguments: args },
             },

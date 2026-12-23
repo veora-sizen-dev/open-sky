@@ -94,6 +94,7 @@ const apps = {
   music: ["spotify"],
   spotify: ["spotify"],
   slack: ["slack"],
+  discord: ["discord"],
   camera: ["snapshot"],
   settings: ["omarchy-menu"],
   textedit: ["gnome-text-editor"],

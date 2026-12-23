@@ -211,10 +211,8 @@ function correction(steps, error, { view, rounds }) {
   if (Array.isArray(steps) && steps.some(usesReference)) return;
   if (Array.isArray(steps) && steps.length > maxSteps)
     return `Send at most ${maxSteps} actions including waits, then inspect the screen before continuing.`;
-  if (!view.region && error instanceof InvalidPosition)
-    return "Give x and y from 0 to 1000 on the latest image. For copy_region give x, y, w and h of the requested image. To copy text, use the app's Copy command. If the target is unclear, ask the user.";
-  if (error instanceof InvalidEffect)
-    return "Give every step an effect from the list, also a label or a box. Use none if it causes nothing.";
+  if (!view.region && error instanceof InvalidPosition) return error.hint;
+  if (error instanceof InvalidEffect) return error.hint;
   if (rounds === 1 && error instanceof UnsupportedCommand)
     return error.message + ". " + error.hint;
 }

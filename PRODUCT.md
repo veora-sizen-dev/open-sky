@@ -139,14 +139,14 @@ An AI has one tool, called `desktop`, and these are the only things it can do wi
 
 With every step, the AI must also say what the step causes: pay, delete, send, move, run, agree or nothing. That can only make Opensky ask more often, never less.
 
-If DeepSeek omits the action list, sends it as text or gives too few or too many steps, Opensky can ask once for a fresh list. ChatGPT gets one chance per request to correct an oversized list, invalid screen coordinates, missing image bounds or a step that doesn’t say what it causes. On the first call only, it can also use that chance for an unsupported app name or shortcut. Opensky discards the entire rejected call before any action runs. The correction uses the same screen and counts toward the 20 rounds. Stop and the usual target checks still apply.
+An AI behind an API key or your own server gets one chance per request to correct a plan that Opensky can’t run, such as one with an app that isn’t on the list, a missing effect or too many steps. Opensky tells it what was wrong. ChatGPT gets one chance per request to correct an oversized list, invalid screen coordinates, missing image bounds or a step that doesn’t say what it causes. On the first call only, it can also use that chance for an unsupported app name or shortcut. Opensky discards the entire rejected call before any action runs. The correction uses the same screen and counts toward the 20 rounds. Stop and the usual target checks still apply.
 
 ### Rules
 
 | Rule | What must stay true |
 | --- | --- |
 | **RUN-1** | Built-in commands, numbers and workflows are recognized before any AI is asked. They never need one. |
-| **RUN-2** | An AI can ask for 1 to 8 steps at a time. All of them are checked before the first one runs. If one is wrong, none of them run. Each step must say what it does, even if it has no lasting effect. An unknown or missing effect stops the whole group. ChatGPT may send a corrected group once. |
+| **RUN-2** | An AI can ask for 1 to 8 steps at a time. All of them are checked before the first one runs. If one is wrong, none of them run. Each step must say what it does, even if it has no lasting effect. An unknown or missing effect stops the whole group. Except in a live conversation, the AI may send a corrected group once. |
 | **RUN-3** | Only one task controls the desktop at a time. |
 | **RUN-4** | What’s on the screen, and what an AI says, is never treated as an instruction from you. |
 | **RUN-5** | With an API key or your own server, Opensky pauses after 20 rounds with the AI, so it can’t go on forever. |

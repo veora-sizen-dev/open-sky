@@ -63,6 +63,8 @@ async function perform(web, step, at) {
     }
   } else if (action === "press") await press(send, text);
   else if (action === "wait") await wait(300);
+  else if (action === "open")
+    await web.executeJavaScript(`window.launch?.(${JSON.stringify(text)}); 0`);
 }
 async function press(send, chord) {
   const names = chord.split("+");

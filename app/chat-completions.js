@@ -6,7 +6,7 @@ const {
   tool,
   validate,
   maxSteps,
-  InvalidStepCount,
+  InvalidPlan,
   LocalCommands,
 } = require("./commands");
 const { View, desktopTool } = require("./zoom");
@@ -247,19 +247,16 @@ class ChatCompletions {
         try {
           next = view.resolve(parsed?.steps);
         } catch (error) {
-          if (
-            !this.constructor.correctBatchSize ||
-            correctionRound !== undefined ||
-            !(error instanceof InvalidStepCount)
-          )
+          if (correctionRound !== undefined || !(error instanceof InvalidPlan))
             throw error;
           // Discard even a string that looks like steps. Only a fresh
           // tool call can supply actions, within the same round limit.
           correctionRound = i + 1;
           const size = box ? "one step" : `1 to ${maxSteps} steps`;
+          const reason = error.hint ? ` ${error.message}. ${error.hint}` : "";
           messages.at(-1).content.push({
             type: "text",
-            text: `Nothing ran in your last call. Do not repeat earlier actions. Send a steps array with ${size} in the next desktop call, or answer in text if no action is needed.`,
+            text: `Nothing ran in your last call.${reason} Do not repeat earlier actions. Send a steps array with ${size} in the next desktop call, or answer in text if no action is needed.`,
           });
           continue;
         }
