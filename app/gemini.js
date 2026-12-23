@@ -564,7 +564,9 @@ class Gemini {
             ]);
         }
         const output = skip
-          ? "This action already ran. The duplicate was skipped. Stop and wait for a new request."
+          ? turn.partly
+            ? "The first part of this already ran, so nothing was sent now. Send only the rest."
+            : "This action already ran. The duplicate was skipped. Stop and wait for a new request."
           : await (this.bind ? turn.invoke(input) : this.act(input));
         if (this.turn !== turn) return;
         if (turn.invoke?.unsent?.()) {
@@ -578,6 +580,10 @@ class Gemini {
           response: { output: output || "Executed" },
         });
       }
+      // It can send the same again because it heard that the rest is missing.
+      turn.partly = results.some(({ response }) =>
+        /\bnot sent\b/i.test(response.output),
+      );
       // The app already knows when an exact one-step request is complete.
       // Acknowledge it without asking the model to act or narrate again.
       if (single) {

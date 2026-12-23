@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const { setImmediate: flush } = require("node:timers/promises");
 const { Gemini } = require("../app/gemini");
+const { upToNextLook } = require("../app/controls/guard");
 const { trouble } = require("../app/trouble");
 const { translate } = require("../app/i18n");
 const { typeWindowsText } = require("../app/input-guard");
@@ -1390,4 +1391,37 @@ test("Gemini can restore missing spaces only where matching visible text confirm
   );
   assert(!status.some((s) => s.includes("private thought")));
   assert.deepEqual(actions, []);
+});
+
+test("Gemini hears which part of a repeated plan is still missing", async (t) => {
+  const click = (x) => ({ action: "click", x, y: 100, effect: "none" });
+  const ran = [];
+  const { bot, answers, errors } = setup(t, "gemini", {
+    bind: () => async (plan) => {
+      const { steps, note } = upToNextLook(plan);
+      ran.push(...steps);
+      return note;
+    },
+  });
+  const asking = bot.ask("Tick both boxes");
+  await flush();
+  const { ws } = bot;
+  ws.open();
+  ws.message({ setupComplete: {} });
+  await asking;
+  const call = async (id, steps) => {
+    ws.message({
+      toolCall: { functionCalls: [{ id, name: "desktop", args: { steps } }] },
+    });
+    for (let i = 0; i < 20; i++) await flush();
+    return ws.sent.at(-1).toolResponse.functionResponses[0].response.output;
+  };
+  const both = [click(100), click(900)];
+  assert.match(await call("one", both), /Step 2 and later were not sent/);
+  assert.match(await call("two", both), /^The first part .* only the rest\.$/);
+  assert.equal(await call("three", [click(900)]), "Executed");
+  assert.deepEqual(ran, both, "Each click goes out once");
+  // Now all of it ran.
+  assert.match(await call("four", [click(900)]), /already ran.* Stop/);
+  assert.deepEqual([ran.length, answers, errors], [2, [], []]);
 });

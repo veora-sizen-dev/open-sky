@@ -9,6 +9,7 @@ const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
 const { Subscription } = require("../app/codex");
+const { upToNextLook } = require("../app/controls/guard");
 const { jpeg, compositorDetail } = require("../app/controls/detail");
 const { apps, tasks, style } = require("./understanding-apps");
 
@@ -136,8 +137,11 @@ async function attempt(win, task) {
       ...compositorDetail(await picture(), box),
       bounds: { width, height },
     }),
-    act: async (steps) => {
+    act: async (plan) => {
       const token = epoch;
+      // The real app never sends a click that was chosen on an older picture.
+      const { steps, note } = upToNextLook(plan);
+      if (note) run.waited = (run.waited ?? 0) + 1;
       run.firstMs ??= Math.round(performance.now() - started);
       run.batches++;
       turn.acting?.();
@@ -153,6 +157,7 @@ async function attempt(win, task) {
           });
         await perform(web, step, at);
       }
+      return note;
     },
   });
   const ask = async (text, during) => {
@@ -189,6 +194,7 @@ async function attempt(win, task) {
     firstMs: run.firstMs ?? ms,
     batches: run.batches,
     steps: run.steps.length,
+    waited: run.waited,
     model: run.model,
     ...(error ? { error } : {}),
     ...(declared ? {} : { missing: task.effect }),
