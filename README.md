@@ -37,6 +37,8 @@
 
 **The Mac and Windows downloads are signed.** Apple also notarized the Mac app and disk image.
 
+**Windows on ARM:** the published Windows installer and ZIP are x64. See [local-model troubleshooting on ARM](docs/local.md#windows-on-arm) before choosing the bundled models.
+
 **Updating from 0.8.0 or earlier?** Your AI, keys and settings stay. The app looks different and setup is new, so you may want to run **Settings → More → Set up again**. Leave Smart App Control enabled on Windows.
 
 **Try it without an account or API key.** When setup asks you to choose an AI, press **Decide later** and finish. Type `label Hello` in the bar and press Enter. A label appears on your screen. Next, type `open downloads` to open your Downloads folder. Both commands run on your computer.

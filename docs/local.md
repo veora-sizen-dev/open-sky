@@ -2,7 +2,13 @@
 
 **On a Mac or Windows PC, choose Keep it on this Mac or this PC in setup.** Opensky downloads a vision model once, 1.9 GB, and runs it together with the speech recognition that’s already included. There’s nothing else to install, no account, no API key and no charge. After that it works with the internet disconnected.
 
-The rest of this page is for Linux, or for running a model of your own with **Ollama**, [MonstarX Studio](https://github.com/saadkamal/monstarx-studio) or **Rapid-MLX**. Those servers run separately from Opensky. Choose one and connect it with **Connect your own server**.
+For Linux, or to run a model of your own, use **Ollama**, [MonstarX Studio](https://github.com/saadkamal/monstarx-studio) or **Rapid-MLX**. Those servers run separately from Opensky. Choose one and connect it with **Connect your own server**.
+
+## Windows on ARM
+
+The published Windows installer and ZIP are x64. On Windows on ARM, the app and its included speech and vision servers run under emulation. Native ARM64 development builds have passed speech and vision tests on a Windows 11 ARM runner, but the [Windows ARM check](../.github/workflows/windows-arm.yml) does not publish a native installer. A hang on a physical ARM PC is still being investigated in [#609](https://github.com/saadkamal/opensky/issues/609).
+
+If **Keep it on this PC** hangs, turn the microphone off and type `open Notepad` exactly. This built-in command does not ask Qwen or Whisper. Then try a typed question about a disposable window, which uses the vision model. Report which of these requests hangs, your Opensky version, and the last message in the bar in [#609](https://github.com/saadkamal/opensky/issues/609). Leave out private screen contents and recordings. There is no need to replace the included server binaries.
 
 ## Ollama
 
