@@ -435,6 +435,70 @@ test("a question to the private model is answered and can never click", async ()
   assert(requests.every((r) => r.url.startsWith("http://127.0.0.1:1/secret/")));
 });
 
+test("a computer that reads a picture slowly gets smaller ones from then on", async (t) => {
+  const frame = "data:image/jpeg;base64,b2s=";
+  const less = "data:image/jpeg;base64,bGVzcw==";
+  let clock = 0;
+  let pause;
+  t.mock.method(performance, "now", () => (clock += pause));
+  // The connection closes when nobody uses it. The computer stays the same.
+  const pace = {};
+  const ask = async (seconds, replies, overrides) => {
+    pause = seconds * 1000;
+    const { client, requests, errors } = onDevice(replies, {
+      frame: async () => frame,
+      pace,
+      smaller: (picture) => {
+        assert.equal(picture, frame);
+        return less;
+      },
+      ...overrides,
+    });
+    await client.ask("Where did I go over budget?");
+    client.close();
+    const pictures = requests.flatMap(({ messages }) =>
+      messages.flatMap(({ content }) =>
+        Array.isArray(content) ? [content[0].image_url.url] : [],
+      ),
+    );
+    return { pictures, errors };
+  };
+  const question = [{ kind: "question" }, "In December."];
+  const scroll = { steps: [{ action: "scroll", dy: 600, effect: "none" }] };
+  const task = [{ kind: "task" }, scroll, { answer: "Done" }];
+  assert.deepEqual((await ask(29, question.slice())).pictures, [frame]);
+  assert.deepEqual((await ask(29, task.slice())).pictures, [frame, frame]);
+  // Sorting the words takes just as long here, but has no picture.
+  assert.deepEqual((await ask(31, question.slice())).pictures, [frame]);
+  assert.deepEqual((await ask(1, question.slice())).pictures, [less]);
+  assert.deepEqual((await ask(1, task.slice())).pictures, [less, less]);
+  delete pace.slow;
+  assert.deepEqual((await ask(31, task.slice())).pictures, [frame, less]);
+});
+
+test("the next picture is smaller after the private model ran out of time", async (t) => {
+  let clock = 0;
+  t.mock.method(performance, "now", () => (clock += 120000));
+  const pace = {};
+  const { client } = setup(
+    {
+      provider: "here",
+      model: "qwen3-vl-2b",
+      server: async () => "http://127.0.0.1:1",
+      pace,
+      smaller: (picture) => picture,
+    },
+    async (_, options) => {
+      if (options.body.includes("image_url"))
+        throw new DOMException("The operation timed out", "TimeoutError");
+      const message = { content: '{"kind":"question"}' };
+      return ok({ choices: [{ finish_reason: "stop", message }] });
+    },
+  );
+  await client.ask("Where did I go over budget?");
+  assert.equal(pace.slow, true);
+});
+
 test("the private model never repeats a click, or claims that it worked", async () => {
   const step = {
     steps: [{ action: "click", x: 500, y: 500, effect: "none" }],

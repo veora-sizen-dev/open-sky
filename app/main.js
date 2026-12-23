@@ -3079,6 +3079,9 @@ let chosen = "";
 function configured() {
   return Boolean(config.provider || availableKey(config, providerEnv));
 }
+// Whether the private AI needs long for a picture on this computer. It stays
+// true when the connection closes and opens again.
+const privatePace = { slow: false };
 function connect() {
   if (waylandOnly) throw Error(tr(localOnlyMessage));
   if (!configured())
@@ -3169,7 +3172,14 @@ function connect() {
     provider: mode,
     model: modelSettings(config, providerEnv)[mode],
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
-    ...(mode === "here" ? { server: () => onDevice.start() } : {}),
+    ...(mode === "here"
+      ? {
+          server: () => onDevice.start(),
+          pace: privatePace,
+          smaller: (frame) =>
+            jpeg(nativeImage.createFromDataURL(frame), 78, 1024),
+        }
+      : {}),
     speed: config.speed,
     selected: (model) => {
       chosen = model;

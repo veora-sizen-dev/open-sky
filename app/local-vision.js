@@ -21,6 +21,9 @@ const {
   timeoutError,
 } = require("./local-services");
 const modelTimeout = 120000;
+// Reading a picture is nearly all of the wait. A small computer without a
+// graphics card can need more than a minute for one.
+const slowPicture = 30000;
 const format = (client) => ({
   type: "object",
   properties: {
@@ -366,14 +369,15 @@ class LocalVision {
         }
         const shot = await view.read(() => !signal.aborted, box);
         if (signal.aborted) return;
-        const { image: frame, prompt: mode, hint } = shot;
+        const { image, prompt: mode, hint } = shot;
         box = undefined;
         if (
-          typeof frame !== "string" ||
-          !frame.startsWith("data:image/") ||
-          !frame.includes(",")
+          typeof image !== "string" ||
+          !image.startsWith("data:image/") ||
+          !image.includes(",")
         )
           throw Error("Missing screen image.");
+        const frame = this.sized(image);
         const prompt = target
           ? "Point to the center of the " +
             target +
@@ -400,7 +404,9 @@ class LocalVision {
         );
         this.status("Thinking locally…");
         const beforeAction = this.showStop?.();
-        const content = await this.complete(messages, !!target, signal);
+        const content = await this.timed(
+          this.complete(messages, !!target, signal),
+        );
         if (signal.aborted) return;
         if (target) {
           await beforeAction?.();
@@ -478,6 +484,20 @@ class LocalVision {
         );
     }
   }
+  // The next pictures are smaller once one took too long. Small print gets
+  // harder to read, but an answer takes less than half the time.
+  sized(frame) {
+    return this.pace?.slow && this.smaller ? this.smaller(frame) : frame;
+  }
+  async timed(reply) {
+    const start = performance.now();
+    try {
+      return await reply;
+    } finally {
+      if (this.pace && performance.now() - start > slowPicture)
+        this.pace.slow = true;
+    }
+  }
   // A question about the screen. Nothing it says can become a click.
   async look(text, signal) {
     const frame = await this.frame();
@@ -486,24 +506,26 @@ class LocalVision {
       throw Error("Missing screen image.");
     this.status("Thinking locally…");
     this.showStop?.();
-    const answer = await this.complete(
-      [
-        {
-          role: "system",
-          content: answerRules + " Preferences: " + this.preferences,
-        },
-        ...this.history,
-        {
-          role: "user",
-          content: [
-            { type: "image_url", image_url: { url: frame } },
-            { type: "text", text },
-          ],
-        },
-      ],
-      false,
-      signal,
-      { textOnly: true },
+    const answer = await this.timed(
+      this.complete(
+        [
+          {
+            role: "system",
+            content: answerRules + " Preferences: " + this.preferences,
+          },
+          ...this.history,
+          {
+            role: "user",
+            content: [
+              { type: "image_url", image_url: { url: this.sized(frame) } },
+              { type: "text", text },
+            ],
+          },
+        ],
+        false,
+        signal,
+        { textOnly: true },
+      ),
     );
     if (signal.aborted) return;
     if (!answer.trim()) throw Error("Missing local model response.");
