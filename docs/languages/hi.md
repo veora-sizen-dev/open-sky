@@ -6,7 +6,7 @@
 
 # Opensky — OpenAI Skydive का सबसे अच्छा ओपन सोर्स विकल्प
 
-**Opensky, macOS, Windows और Linux के लिए एक मुफ़्त AI डेस्कटॉप एजेंट है।** इसे बोलकर या लिखकर ऐप खोलने, अलग-अलग विंडो में क्लिक करने और टाइप करने को कहें। Codex के ज़रिए [ChatGPT](#connections) इस्तेमाल करें या [Gemini Live](#connections) चुनें। ऑफ़लाइन काम करने के लिए [Ollama](#local) और [Whisper](#local) चुनें।
+**Opensky macOS, Windows और Linux के लिए एक मुफ़्त AI डेस्कटॉप एजेंट है।** इसे बोलकर या लिखकर ऐप खोलने, अलग-अलग विंडो में क्लिक करने और टाइप करने को कहें। Codex के ज़रिए [ChatGPT](#connections) इस्तेमाल करें या [Gemini Live](#connections) चुनें। ऑफ़लाइन काम करने के लिए [Ollama](#local) और [Whisper](#local) चुनें।
 
 **[डाउनलोड](#download)** · [बोलकर खरीदारी · 33 सेकंड](https://saadkamal.github.io/opensky/#demo) · [पहली बार इस्तेमाल](#quick-start) · [Opensky और OpenAI Skydive की तुलना](#compare)
 
@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | macOS · Apple Silicon · 0.9.12 | [DMG](https://github.com/saadkamal/opensky/releases/download/v0.9.12/Opensky-0.9.12-mac-arm64.dmg) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.9.12/Opensky-0.9.12-mac-arm64.zip) | DMG खोलें और Opensky को **Applications** फ़ोल्डर में खींचें। |
 | Windows · x64 · 0.9.12 | [Setup EXE](https://github.com/saadkamal/opensky/releases/download/v0.9.12/Opensky-0.9.12-win-x64-Setup.exe) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.9.12/Opensky-0.9.12-win-x64.zip) | इंस्टॉलर चलाएँ। ZIP के लिए पूरा फ़ोल्डर निकालकर `Opensky.exe` चलाएँ। |
-| Linux · x64 · 0.9.12 | [AppImage](https://github.com/saadkamal/opensky/releases/download/v0.9.12/Opensky-0.9.12-linux-x64.AppImage) · [tar.gz](https://github.com/saadkamal/opensky/releases/download/v0.9.12/Opensky-0.9.12-linux-x64.tar.gz) | AppImage के लिए `chmod +x Opensky-0.9.12-linux-x64.AppImage && ./Opensky-0.9.12-linux-x64.AppImage`. **tar.gz** · [डेस्कटॉप टूल](../linux.md) इंस्टॉल करें। आर्काइव निकालकर `./opensky` चलाएँ। |
+| Linux · x64 · 0.9.12 | [AppImage](https://github.com/saadkamal/opensky/releases/download/v0.9.12/Opensky-0.9.12-linux-x64.AppImage) · [tar.gz](https://github.com/saadkamal/opensky/releases/download/v0.9.12/Opensky-0.9.12-linux-x64.tar.gz) | AppImage के लिए `chmod +x Opensky-0.9.12-linux-x64.AppImage && ./Opensky-0.9.12-linux-x64.AppImage` चलाएँ। **tar.gz** · [डेस्कटॉप टूल](../linux.md) इंस्टॉल करें। आर्काइव निकालकर `./opensky` चलाएँ। |
 
 Mac और Windows डाउनलोड डिजिटल रूप से हस्ताक्षरित हैं। Apple ने Mac ऐप और डिस्क इमेज का नोटरीकरण किया है। Omarchy / Hyprland में सिर्फ़ एक डिस्प्ले चालू रखें। X11 में `xdotool` इस्तेमाल होता है।
 
@@ -145,7 +145,7 @@ npm run opensky -- whisper
 
 Skydive काम करते समय भी स्क्रीन और आवाज़ देखता-सुनता है। मुझे पूरे डेस्कटॉप सत्र के लिए OpenAI का सार्वजनिक API नहीं मिला। Gemini Live काम के दौरान अपडेट लेता है, लेकिन वीडियो एक फ़्रेम प्रति सेकंड तक है। Opensky पहले अंतर्निर्मित कमांड पहचानता है और ज़रूरत पर तस्वीर लेता है।
 
-परीक्षण में बोलते समय नकली स्क्रीन नीली से लाल हुई। आठों कोशिश में मॉडल ने लाल बताया। Gemini 4 Live और Gemini 3.8 Live का कनेक्शन माध्यक 0.83 और 3.47 सेकंड था। आवाज़ खत्म होने से क्रिया अनुरोध तक 1.31 और 1.16 सेकंड लगे। कृत्रिम आवाज़ और असली API इस्तेमाल हुए, समय क्लिक या टाइप होने से पहले तक का है।
+परीक्षण में बोलते समय नकली स्क्रीन नीली से लाल हुई। आठों कोशिशों में मॉडल ने लाल बताया। Gemini 4 Live और Gemini 3.8 Live का कनेक्शन माध्यक 0.83 और 3.47 सेकंड था। आवाज़ खत्म होने से क्रिया अनुरोध तक 1.31 और 1.16 सेकंड लगे। कृत्रिम आवाज़ और असली API इस्तेमाल हुए, समय क्लिक या टाइप होने से पहले तक का है।
 
 48 GB वाले M3 Max पर तैयार Whisper ने स्क्रॉल का अनुरोध 369 ms और दोबारा 309 ms में किया, स्क्रीनशॉट नहीं लिया। तालिका तस्वीर मेमोरी में होने से जगह की पुष्टि तक का माध्यक और सात में सही निशानों की संख्या दिखाती है। गलत कोशिशों का समय भी शामिल है।
 
@@ -213,6 +213,6 @@ npm start
 
 [CONTRIBUTING.md](../../CONTRIBUTING.md) · [`app/`](../../app/) · [MIT](../../LICENSE)
 
-Opensky स्वतंत्र प्रोजेक्ट है। [MIT लाइसेंस](../../LICENSE) के तहत इस्तेमाल, बदलाव और फ़ोर्क कर सकते हैं। Opensky खाता या निजी बैकएंड नहीं चाहिए। बाहरी मॉडल और सेवाओं की अपनी शर्तें हैं। [परीक्षण का श्रेय](../../demo/README.md#credits)।
+Opensky स्वतंत्र प्रोजेक्ट है। [MIT लाइसेंस](../../LICENSE) के तहत इस्तेमाल, बदलाव और फ़ोर्क कर सकते हैं। Opensky खाता या निजी बैकएंड नहीं चाहिए। बाहरी मॉडल और सेवाओं की अपनी शर्तें हैं। [डेमो के क्रेडिट](../../demo/README.md#credits)।
 
 © 2026 Saad Kamal
