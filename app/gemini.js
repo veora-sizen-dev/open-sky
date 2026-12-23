@@ -1,4 +1,3 @@
-const WebSocket = require("ws");
 const { isDeepStrictEqual } = require("node:util");
 const { setTimeout: delay } = require("node:timers/promises");
 const { validate, local, modelTool, modelSteps } = require("./commands");
@@ -7,6 +6,7 @@ const { isLoud } = require("./speech");
 const { google, router } = require("./gemini-wire");
 const { liveModels } = require("./providers");
 const { googleLocationError } = require("./trouble");
+const { ProxiedSocket } = require("./proxy");
 
 const jpeg = "data:image/jpeg;base64,";
 const frameInterval = 1000;
@@ -120,7 +120,7 @@ class ScreenStream {
 }
 
 class Gemini {
-  constructor(key, callbacks, Socket = WebSocket) {
+  constructor(key, callbacks, Socket = ProxiedSocket) {
     Object.assign(this, callbacks);
     this.Socket = Socket;
     this.direct = this.provider === "gemini";

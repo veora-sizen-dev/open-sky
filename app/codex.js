@@ -26,6 +26,7 @@ const { ready, transcribe } = require("./local-services");
 const { quickInstructions: instructions } = require("./realtime");
 const { Speech, noTranscript } = require("./speech");
 const { takeProviderEnvironment } = require("./providers");
+const { proxyVariables } = require("./proxy");
 const { connectorPath } = require("./connector");
 
 const homebrew = ["/opt/homebrew/bin", "/usr/local/bin"];
@@ -84,6 +85,7 @@ class Server {
     const [program, args] = command();
     const env = { ...process.env };
     takeProviderEnvironment(env);
+    Object.assign(env, proxyVariables(env));
     this.child = spawn(
       program,
       [

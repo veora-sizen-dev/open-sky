@@ -159,6 +159,7 @@ const { paste } = require("./paste");
 const { createShare, WorkScreen } = require("./share");
 const { Login, LOGIN_FLAG } = require("./login");
 const { trustSystem } = require("./certificates");
+const { followSystemProxy, followProxy } = require("./proxy");
 const {
   pointerMode,
   movedDuringAction,
@@ -4181,6 +4182,12 @@ else
     if (!waylandOnly) {
       // Before the first connection, while the windows load.
       trustSystem();
+      followSystemProxy(session.defaultSession);
+      // Somebody who comes back from their VPN program may have just turned it
+      // on or off. ChatGPT and live conversations don't ask before they connect.
+      const refresh = () => followProxy(provider());
+      refresh();
+      app.on("browser-window-focus", refresh);
       onDevice = new OnDevice({
         programs: packagedPrograms("llama"),
         folder: path.join(app.getPath("userData"), "models"),

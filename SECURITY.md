@@ -63,6 +63,8 @@ Use [trusted local servers](docs/local.md). Disable Ollama cloud features and St
 
 Opensky trusts the certificates in Electron’s built-in list and the ones your system trusts, like your browser does. Some antivirus programs and company networks check secure connections with a certificate they added to your computer. Without it, downloads and cloud connections would fail there. Whoever runs such a check can read what Opensky sends and receives, including keys and screenshots, just as they can in your browser. Opensky never adds a certificate to your system or turns the check off. A connection that neither list vouches for fails.
 
+If your system is set to use a proxy, Opensky’s downloads and online connections go through it, and so do those of the Codex program that it starts for ChatGPT. A proxy sees which servers Opensky contacts, but not what’s sent, unless it also checks secure connections as described above. Opensky asks the system which way to go and tells it only the server, not the whole address. Only encrypted connections use the proxy. Your own server on this computer is always reached directly, and so is one on your network without a secure connection, because a proxy could read those. Proxies that ask for a password or only support SOCKS aren’t supported yet.
+
 ### While Gemini Live is listening
 
 **Sharing continues through silence.** A private notification or someone talking nearby can become part of the session. Opensky samples your selected screen at up to one frame per second and sends extra images with typed commands and the results of actions. In text-only mode, it sends images on demand.
