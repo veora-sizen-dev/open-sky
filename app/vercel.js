@@ -57,6 +57,19 @@ class CustomGateway extends WhisperGateway {
     super(key, options, request);
     const root = normalizeBaseUrl(options.baseUrl);
     this.endpoint = root + chatCompletionsPath(root);
+    // Multiple custom models, separated by commas in the model field.
+    // The first one is primary; the rest are auto-switch fallbacks.
+    this.fallbackModels = options.fallbackModels || [];
+    // Per-profile fallbacks can override the endpoint and API key, so models
+    // from different servers or tenants can be mixed in one auto-switch list.
+    this.fallbacks = (options.fallbacks || []).map((p) => {
+      const root = normalizeBaseUrl(p.baseUrl || options.baseUrl);
+      return {
+        model: p.model,
+        endpoint: root + chatCompletionsPath(root),
+        key: p.key,
+      };
+    });
   }
 }
 

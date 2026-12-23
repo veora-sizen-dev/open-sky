@@ -64,6 +64,35 @@ function requestFailure(error) {
   }
 }
 
+// Whether an error is safe to retry with a fallback model.
+function isRetryableError(error) {
+  if (error?.name === "TimeoutError") return true;
+  if (error instanceof IncompleteResponseError) return true;
+  const code = error?.cause?.code;
+  return [
+    "ENOTFOUND",
+    "EAI_AGAIN",
+    "ECONNREFUSED",
+    "ENETUNREACH",
+    "EHOSTUNREACH",
+    "ENETDOWN",
+    "ETIMEDOUT",
+    "UND_ERR_CONNECT_TIMEOUT",
+    "CERT_NOT_YET_VALID",
+    "CERT_HAS_EXPIRED",
+    "CERT_REVOKED",
+    "CERT_UNTRUSTED",
+    "CERT_REJECTED",
+    "CERT_SIGNATURE_FAILURE",
+    "DEPTH_ZERO_SELF_SIGNED_CERT",
+    "SELF_SIGNED_CERT_IN_CHAIN",
+    "UNABLE_TO_GET_ISSUER_CERT",
+    "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+    "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+    "ERR_TLS_CERT_ALTNAME_INVALID",
+  ].includes(code);
+}
+
 // What the history says about a request that never got its answer.
 const interrupted =
   "The user interrupted this before it was finished. Some of it may be done. Continue it only if the next request is about it.";
@@ -75,6 +104,9 @@ class ChatCompletions {
     this.request = request;
     this.history = [];
     this.rate = this.constructor.rate;
+    // Tracks the last successfully used attempt for auto-switch fallback.
+    this.activeModel = this.model;
+    this.activeAttempt = null;
     this.speech = new Speech(
       () => {
         this.interrupt();
@@ -176,32 +208,86 @@ class ChatCompletions {
           turn.signal,
           AbortSignal.timeout(90000),
         ]);
-        const res = await this.request(endpoint, {
-          method: "POST",
-          redirect: "error",
-          signal: requestSignal,
-          headers: {
-            ...(this.key ? { Authorization: "Bearer " + this.key } : {}),
-            "Content-Type": "application/json",
-            ...this.constructor.headers,
-          },
-          body: JSON.stringify(this.payload(messages, dialogue)),
-        }).catch((e) => {
-          throw Error(this.failure(e));
-        });
-        if (!res.ok)
-          throw Error(
-            {
-              401: "Check your " + label + " API key.",
-              402: label + " needs more credits.",
-              429: label + " rate limit reached. Try again shortly.",
-            }[res.status] ||
-              label +
-                " returned " +
-                res.status +
-                // From 500 on it's the server that failed, not the request.
-                (res.status < 500 ? ". Check model availability." : "."),
-          );
+        // Auto-switch: prefer the last working attempt, then primary, then
+        // the remaining profiles/fallbacks. Each profile can carry its own
+        // endpoint and API key, so models from different servers can be mixed.
+        const attempts = [];
+        const push = (a) => {
+          if (!a?.model) return;
+          const sig = JSON.stringify([
+            a.model,
+            a.endpoint || endpoint,
+            a.key ?? "",
+          ]);
+          if (
+            !attempts.some(
+              (x) =>
+                JSON.stringify([
+                  x.model,
+                  x.endpoint || endpoint,
+                  x.key ?? "",
+                ]) === sig,
+            )
+          )
+            attempts.push(a);
+        };
+        push(this.activeAttempt);
+        push({ model: this.model, endpoint, key: this.key });
+        for (const f of this.fallbacks || []) push(f);
+        for (const model of this.fallbackModels || [])
+          push({ model, endpoint, key: this.key });
+        let res;
+        for (let mi = 0; mi < attempts.length; mi++) {
+          const attempt = attempts[mi];
+          if (mi > 0 && !turn.signal.aborted)
+            this.status("Trying " + attempt.model + "…");
+          const body = this.payload(messages, dialogue);
+          body.model = attempt.model;
+          const key = attempt.key ?? this.key;
+          try {
+            res = await this.request(attempt.endpoint || endpoint, {
+              method: "POST",
+              redirect: "error",
+              signal: requestSignal,
+              headers: {
+                ...(key ? { Authorization: "Bearer " + key } : {}),
+                "Content-Type": "application/json",
+                ...this.constructor.headers,
+              },
+              body: JSON.stringify(body),
+            });
+          } catch (e) {
+            if (
+              mi < attempts.length - 1 &&
+              isRetryableError(e) &&
+              !turn.signal.aborted
+            )
+              continue;
+            throw Error(this.failure(e));
+          }
+          if (res.ok) {
+            this.activeAttempt = attempt;
+            this.activeModel = attempt.model;
+            break;
+          }
+          // A non-retryable status fails immediately. 429 and 5xx move on.
+          if (
+            (res.status !== 429 && (res.status < 500 || res.status >= 600)) ||
+            mi === attempts.length - 1
+          )
+            throw Error(
+              {
+                401: "Check your " + label + " API key.",
+                402: label + " needs more credits.",
+                429: label + " rate limit reached. Try again shortly.",
+              }[res.status] ||
+                label +
+                  " returned " +
+                  res.status +
+                  // From 500 on it's the server that failed, not the request.
+                  (res.status < 500 ? ". Check model availability." : "."),
+            );
+        }
         const message = await this.read(
           res,
           requestSignal,

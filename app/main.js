@@ -79,9 +79,13 @@ const {
   takeProviderEnvironment,
   availableKey,
   modelSettings,
+  customModels,
+  customProfileEntries,
+  readProfileKeyMap,
   credentials,
   readKey,
   saveConfig,
+  validModel,
   codexModels,
   liveModels,
   slots,
@@ -885,6 +889,13 @@ function settings() {
     locale,
     credentials: credentials(config, providerEnv),
     customBaseUrl: config.customBaseUrl || "",
+    customProfiles: customProfileEntries(config, safeStorage, providerEnv).map(
+      ({ key, ...profile }) => ({ ...profile, hasKey: Boolean(key) }),
+    ),
+    customKeyEncryption:
+      typeof safeStorage.isEncryptionAvailable === "function"
+        ? safeStorage.isEncryptionAvailable()
+        : true,
     // Who turns speech into text: this computer or the AI itself.
     hears: hearsDirectly() ? "ai" : "here",
     language: languageCode(config.language),
@@ -1135,6 +1146,55 @@ handle("connect", async (choice) => {
     !whisper &&
     !!routerList?.find((m) => m.id === model)?.audio;
   next.onboarded = !!config.onboarded;
+  // Keep the editable profiles in sync when the legacy Setup wizard or the
+  // "More models" page changes the custom server / model selection.
+  if (connection === "custom") {
+    const names = model
+      .split(",")
+      .map((m) => m.trim())
+      .filter(Boolean);
+    const oldEntries = Array.isArray(config.customProfiles)
+      ? config.customProfiles
+      : [];
+    const oldKeys = readProfileKeyMap(config, safeStorage);
+    const newKey = key.trim();
+    if (address !== undefined) {
+      const root = normalizeBaseUrl(address);
+      const built = names.map((m, i) => ({
+        id: oldEntries[i]?.id || "cp-" + randomUUID(),
+        name: m,
+        model: m,
+        baseUrl: root,
+      }));
+      const keyMap = {};
+      if (newKey) for (const p of built) keyMap[p.id] = newKey;
+      next.customProfiles = built;
+      if (Object.keys(keyMap).length)
+        next.customProfileKeys = safeStorage
+          .encryptString(JSON.stringify(keyMap))
+          .toString("base64");
+      else delete next.customProfileKeys;
+    } else if (oldEntries.length) {
+      const built = names.map((m, i) =>
+        oldEntries[i]
+          ? { ...oldEntries[i], model: m }
+          : {
+              id: "cp-" + randomUUID(),
+              name: m,
+              model: m,
+              baseUrl: config.customBaseUrl,
+            },
+      );
+      const keyMap = {};
+      for (const p of built) if (oldKeys[p.id]) keyMap[p.id] = oldKeys[p.id];
+      if (newKey && built[0]) keyMap[built[0].id] = newKey;
+      next.customProfiles = built;
+      if (Object.keys(keyMap).length)
+        next.customProfileKeys = safeStorage
+          .encryptString(JSON.stringify(keyMap))
+          .toString("base64");
+    }
+  }
   const before = reviewMode();
   write(next);
   chosen = "";
@@ -1164,6 +1224,111 @@ handle("forgetKey", () => {
   refreshSettings();
   return settings();
 });
+// Full CRUD for custom model profiles. Each entry keeps its own name, base
+// URL, model ID and (encrypted) API key; their order is the auto-switch order.
+handle("saveCustomProfiles", (profiles) => {
+  if (!Array.isArray(profiles)) throw Error("Invalid model list.");
+  const oldKeys = readProfileKeyMap(config, safeStorage);
+  const nextKeys = {};
+  const clean = profiles.map((p) => {
+    if (!p || typeof p !== "object") throw Error("Invalid model entry.");
+    const id = typeof p.id === "string" && p.id ? p.id : "cp-" + randomUUID();
+    const model = String(p.model || "").trim();
+    if (!validModel("custom", model)) throw Error("Choose a model first.");
+    const baseUrl = normalizeBaseUrl(String(p.baseUrl || "").trim());
+    if (!/^https?:\/\//i.test(baseUrl))
+      throw Error("Enter a valid server address.");
+    const key = typeof p.key === "string" ? p.key.trim() : "";
+    if (key) nextKeys[id] = key;
+    else if (oldKeys[id]) nextKeys[id] = oldKeys[id];
+    return {
+      id,
+      name: String(p.name || "").trim() || model,
+      baseUrl,
+      model,
+    };
+  });
+  const hasNewKeys = Object.keys(nextKeys).some(
+    (id) => nextKeys[id] !== oldKeys[id],
+  );
+  if (
+    hasNewKeys &&
+    (!safeStorage.isEncryptionAvailable() ||
+      (typeof safeStorage.getSelectedStorageBackend === "function" &&
+        safeStorage.getSelectedStorageBackend() === "basic_text"))
+  )
+    throw Error(
+      "Unlock the system key store or set both OPENSKY_CUSTOM_BASE_URL and OPENSKY_CUSTOM_API_KEY.",
+    );
+  const next = { ...config, customProfiles: clean };
+  if (Object.keys(nextKeys).length)
+    next.customProfileKeys = safeStorage
+      .encryptString(JSON.stringify(nextKeys))
+      .toString("base64");
+  else delete next.customProfileKeys;
+  // Mirror the primary profile into Opensky's native single-custom fields so
+  // every other screen (and the legacy fallback path) stays consistent.
+  if (!clean.length) next.models = { ...next.models, custom: "" };
+  if (clean[0]) {
+    next.customBaseUrl = clean[0].baseUrl;
+    next.models = {
+      ...next.models,
+      custom: clean.map((p) => p.model).join(","),
+    };
+    const primaryKey = nextKeys[clean[0].id];
+    if (primaryKey)
+      next.customSecret = safeStorage
+        .encryptString(clean[0].baseUrl + "\n" + primaryKey)
+        .toString("base64");
+    else delete next.customSecret;
+  }
+  write(next);
+  stop();
+  refreshSettings();
+  return settings();
+});
+// One-time migration from the legacy single-server comma-separated model list
+// to individually editable custom model profiles, keeping the saved key.
+function migrateCustomProfiles() {
+  if (
+    !config ||
+    config.provider !== "custom" ||
+    Array.isArray(config.customProfiles)
+  )
+    return;
+  const models = customModels(config);
+  if (!models.length) return;
+  let currentKey = "";
+  try {
+    currentKey = readKey("custom", config, safeStorage, providerEnv) || "";
+  } catch {}
+  const baseUrl = config.customBaseUrl || "";
+  const profiles = models.map((model, i) => ({
+    id:
+      "cp-" +
+      i +
+      "-" +
+      Buffer.from(model)
+        .toString("base64url")
+        .replace(/[^a-zA-Z0-9]/g, "")
+        .slice(0, 12),
+    name: model,
+    model,
+    baseUrl,
+  }));
+  const next = { ...config, customProfiles: profiles };
+  if (
+    currentKey &&
+    typeof safeStorage.isEncryptionAvailable === "function" &&
+    safeStorage.isEncryptionAvailable()
+  ) {
+    const keys = Object.fromEntries(profiles.map((p) => [p.id, currentKey]));
+    next.customProfileKeys = safeStorage
+      .encryptString(JSON.stringify(keys))
+      .toString("base64");
+  }
+  write(next);
+}
 handle("inspectServer", (address, key, name) =>
   inspectServer(
     address,
@@ -3168,7 +3333,17 @@ function connect() {
     tr: trace,
     provider: mode,
     model: modelSettings(config, providerEnv)[mode],
-    ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
+    ...(mode === "custom"
+      ? {
+          baseUrl: config.customBaseUrl,
+          fallbackModels: Array.isArray(config.customProfiles)
+            ? []
+            : customModels(config).slice(1),
+          fallbacks: customProfileEntries(config, safeStorage, providerEnv).map(
+            (p) => ({ model: p.model, baseUrl: p.baseUrl, key: p.key }),
+          ),
+        }
+      : {}),
     ...(mode === "here" ? { server: () => onDevice.start() } : {}),
     speed: config.speed,
     selected: (model) => {
@@ -4134,6 +4309,7 @@ else
     useConnectorFolder(path.join(app.getPath("userData"), "connector"));
     // Voice works with every model here. Keep the choice of anyone who made one.
     if (whisper) config = { localVoice: true, ...config };
+    migrateCustomProfiles();
     session.defaultSession.setDisplayMediaRequestHandler((req, callback) => {
       if (waylandOnly || req.frame !== bar.webContents.mainFrame)
         return callback(null);

@@ -1836,6 +1836,34 @@ const simplifiedChinese = {
     "本地模型超过 {seconds} 秒未回复。请换用更小的模型或缩短请求。",
   "Choose an installed Ollama model with vision support.":
     "请从已安装的 Ollama 模型中选择能看懂屏幕内容的模型。",
+  Primary: "主模型",
+  Fallback: "备选",
+  "Move up": "上移",
+  "Move down": "下移",
+  Remove: "删除",
+  "Custom models": "自定义模型",
+  "Edit model": "编辑模型",
+  "Add model": "添加模型",
+  "Manage your custom models. The first is primary; if it fails (timeout, rate limit or server error), Opensky tries the others in order. Each model can have its own server address and API key.":
+    "维护你的自定义模型。第一个是主模型，当它失败（超时、限流或服务器错误）时，Opensky 会按顺序尝试其余模型。每个模型都可以单独设置服务地址和 API 密钥。",
+  Name: "名称",
+  "Optional display name": "显示名称（可选）",
+  "Model ID": "模型 ID",
+  "For example: deepseek-v4.1-flash": "例如：deepseek-v4.1-flash",
+  "Base URL": "服务地址",
+  "Leave blank to keep the saved key": "留空表示沿用已保存的密钥",
+  "Optional for some servers": "部分服务器可留空",
+  "An API key is already saved for this model. Leave the field blank to keep it.":
+    "此模型已保存 API 密钥，留空则不修改。",
+  "Key saved": "已配置密钥",
+  "No key": "未配置密钥",
+  Edit: "编辑",
+  Cancel: "取消",
+  Models: "模型",
+  "Add a model name": "添加模型名称",
+  Add: "添加",
+  "The first model is primary. Add fallbacks below; Opensky moves to the next one if the primary times out or is rate limited. Reorder with the arrows.":
+    "第一个是主模型。在下方添加备选；主模型超时或被限流时，Opensky 会自动切换到下一个。用箭头调整顺序。",
 };
 
 const traditionalChinese = {
@@ -2756,6 +2784,34 @@ const traditionalChinese = {
     "本機模型超過 {seconds} 秒仍未回覆。請改用較小的模型或縮短請求。",
   "Choose an installed Ollama model with vision support.":
     "請從已安裝的 Ollama 模型中選擇能看懂螢幕內容的模型。",
+  Primary: "主模型",
+  Fallback: "備選",
+  "Move up": "上移",
+  "Move down": "下移",
+  Remove: "刪除",
+  "Custom models": "自訂模型",
+  "Edit model": "編輯模型",
+  "Add model": "新增模型",
+  "Manage your custom models. The first is primary; if it fails (timeout, rate limit or server error), Opensky tries the others in order. Each model can have its own server address and API key.":
+    "管理你的自訂模型。第一個是主模型，當它失敗（逾時、限流或伺服器錯誤）時，Opensky 會依序嘗試其他模型。每個模型都可以單獨設定伺服器位址與 API 金鑰。",
+  Name: "名稱",
+  "Optional display name": "顯示名稱（選填）",
+  "Model ID": "模型 ID",
+  "For example: deepseek-v4.1-flash": "例如：deepseek-v4.1-flash",
+  "Base URL": "伺服器位址",
+  "Leave blank to keep the saved key": "留空表示沿用已儲存的金鑰",
+  "Optional for some servers": "部分伺服器可留空",
+  "An API key is already saved for this model. Leave the field blank to keep it.":
+    "此模型已儲存 API 金鑰，留空則不修改。",
+  "Key saved": "已設定金鑰",
+  "No key": "未設定金鑰",
+  Edit: "編輯",
+  Cancel: "取消",
+  Models: "模型",
+  "Add a model name": "新增模型名稱",
+  Add: "新增",
+  "The first model is primary. Add fallbacks below; Opensky moves to the next one if the primary times out or is rate limited. Reorder with the arrows.":
+    "第一個是主模型。在下方新增備選；主模型逾時或被限流時，Opensky 會自動切換到下一個。用箭頭調整順序。",
 };
 
 const translations = {

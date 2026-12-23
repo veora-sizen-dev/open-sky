@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld("sky", {
         "settings",
         "set",
         "connect",
+        "saveCustomProfiles",
         "models",
         "permissions",
         "testAccess",

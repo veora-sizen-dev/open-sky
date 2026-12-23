@@ -166,6 +166,124 @@ const segments = (label, list, current, change) =>
     current,
     change,
   );
+
+// A reorderable editor for a comma-separated list of model names. The first
+// model is the primary one; the rest are fallbacks, tried in this order when
+// the primary times out, is rate limited, or errors. Every change reports the
+// joined string so callers can save it with the normal connect flow.
+let modelListId = 0;
+function modelList(value, options, change) {
+  const root = h(".mlist");
+  let models = (value || "")
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+  const fire = () => change(models.join(","));
+  const tiny = (label, disabled, onclick) =>
+    h(
+      "button",
+      {
+        type: "button",
+        "aria-label": label,
+        title: label,
+        disabled,
+        onclick,
+        style:
+          "flex:none;width:28px;height:28px;border-radius:8px;border:1px solid var(--color-outline);background:transparent;color:var(--color-text-1);font-size:15px;line-height:1;cursor:pointer",
+      },
+      label === tr("Move up") ? "↑" : label === tr("Move down") ? "↓" : "×",
+    );
+  // Persistent nodes: recreated once, kept across row re-renders so an async
+  // fill of the candidate list isn't lost.
+  const rows = h("div");
+  const list = h("datalist");
+  list.id = "mlist-" + ++modelListId;
+  for (const o of options || []) list.append(h("option", { value: o }));
+  const add = h("input.field", {
+    placeholder: tr("Add a model name"),
+    "aria-label": tr("Add a model name"),
+    autocomplete: "off",
+    spellcheck: "false",
+    list: list.id,
+    style: "flex:1;min-width:0",
+  });
+  const addBtn = btn("sec", tr("Add"), () => {
+    const name = add.value.trim();
+    if (!name) return;
+    if (!models.includes(name)) {
+      models.push(name);
+      fire();
+    }
+    add.value = "";
+    render();
+    add.focus();
+  });
+  add.onkeydown = (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      addBtn.click();
+    }
+  };
+  addBtn.style.flex = "none";
+  addBtn.style.whiteSpace = "nowrap";
+  root.append(
+    rows,
+    h(
+      "div",
+      { style: "display:flex;gap:8px;margin-top:8px;align-items:center" },
+      add,
+      addBtn,
+    ),
+    list,
+  );
+  const render = () => {
+    rows.replaceChildren(
+      ...models.map((m, i) =>
+        h(
+          "div",
+          {
+            style:
+              "display:flex;align-items:center;gap:10px;padding:7px 9px;margin-bottom:6px;border-radius:var(--radius-control);background:var(--color-fill)",
+          },
+          h(
+            "span",
+            {
+              style:
+                "flex:none;min-width:64px;font-size:var(--size-caption);font-weight:700;color:var(--color-primary)",
+            },
+            i === 0 ? tr("Primary") : tr("Fallback") + " " + i,
+          ),
+          h("span", { style: "flex:1;min-width:0;overflow-wrap:anywhere" }, m),
+          h(
+            "span",
+            { style: "display:flex;gap:4px" },
+            tiny(tr("Move up"), i === 0, () => {
+              [models[i - 1], models[i]] = [models[i], models[i - 1]];
+              fire();
+              render();
+            }),
+            tiny(tr("Move down"), i === models.length - 1, () => {
+              [models[i + 1], models[i]] = [models[i], models[i + 1]];
+              fire();
+              render();
+            }),
+            tiny(tr("Remove"), false, () => {
+              models.splice(i, 1);
+              fire();
+              render();
+            }),
+          ),
+        ),
+      ),
+    );
+  };
+  render();
+  // Expose helpers so callers can fill candidates later or sync external saves.
+  root.fillOptions = (names) => {
+    list.replaceChildren(...names.map((n) => h("option", { value: n })));
+  };
+  return root;
+}
 const tip = (text, kind) => h("p.tip" + (kind ? "." + kind : ""), null, text);
 const safe = (text, warn) =>
   h(".safe" + (warn ? ".warn" : ""), null, draw("lock"), h("span", null, text));

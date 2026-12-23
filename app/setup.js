@@ -798,6 +798,7 @@ const screens = {
     const below = h("div");
     const next = primary(tr("Connect"), connect, { disabled: true });
     let chosen;
+    let joined = "";
     // Only the latest test counts, and only until one of its inputs changes.
     let attempt = 0;
     // Saves the chosen model. Until one is chosen, the button tests instead.
@@ -810,6 +811,7 @@ const screens = {
     function forget() {
       attempt++;
       chosen = save = null;
+      joined = "";
       tag.replaceChildren();
       below.replaceChildren();
       next.disabled = !/^https?:\/\/[^/\s]+/i.test(address.value.trim());
@@ -858,7 +860,9 @@ const screens = {
           name,
         );
         if (!current()) return;
-        named.hidden = false;
+        // The multi-model editor has its own add field; only fall back to the
+        // manual name input when the server lists no models at all.
+        named.hidden = true;
         named.value = "";
         const visible = models.slice(0, 40);
         function showModels() {
@@ -869,43 +873,51 @@ const screens = {
             );
           tag.replaceChildren(h("i.st.ok"), tr("Connected"));
           key.hidden = true;
-          chosen = first.id;
+          // Keep models already configured for this server, then anything the
+          // user just edited; otherwise start with the recommended model.
+          const saved = (prefs.models?.custom || "")
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+          let initial = saved.length
+            ? saved
+            : joined
+              ? joined
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+              : [];
+          if (!initial.length) initial = [first.id];
+          chosen = initial[0];
+          joined = initial.join(",");
+          const editor = modelList(
+            joined,
+            visible.map((m) => m.id),
+            (value) => {
+              joined = value;
+              const parts = value
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean);
+              chosen = parts[0] || first.id;
+              attempt++;
+              tag.replaceChildren(h("i.st.ok"), tr("Connected"));
+              next.disabled = false;
+            },
+          );
           below.replaceChildren(
-            choices(
-              tr("Model"),
-              visible.map((m) => ({
-                value: m.id,
-                title: m.id,
-                detail: tr(
-                  m.sees
-                    ? "Can see your screen. Passed a quick test."
-                    : m.sees === false
-                      ? "Can’t see pictures, so it can’t help on screen."
-                      : m.named
-                        ? "It answers, but may not see pictures."
-                        : "Not tested yet.",
-                ),
-                badge:
-                  m === first &&
-                  (deferred || m.sees) &&
-                  !m.named &&
-                  tr("Suggested"),
-                disabled: m.sees === false,
-              })),
-              chosen,
-              (id) => {
-                if (id === chosen) return;
-                attempt++;
-                chosen = id;
-                tag.replaceChildren(h("i.st.ok"), tr("Connected"));
-                next.disabled = false;
-              },
+            tip(
+              tr(
+                "The first model is primary. Add fallbacks below; Opensky moves to the next one if the primary times out or is rate limited. Reorder with the arrows.",
+              ),
             ),
+            editor,
           );
         }
         showModels();
         save = async () => {
-          const model = chosen;
+          const model = joined || chosen;
+          const primary = model.split(",")[0];
           const valid = begin(deferred && tr("Testing"));
           try {
             if (deferred) {
@@ -913,11 +925,15 @@ const screens = {
                 "inspectServer",
                 root,
                 secret,
-                model,
+                primary,
               );
               if (!valid()) return;
-              if (checked.models[0]?.id !== model || !checked.models[0].sees) {
-                visible.find((m) => m.id === model).sees = false;
+              if (
+                checked.models[0]?.id !== primary ||
+                !checked.models[0].sees
+              ) {
+                const bad = visible.find((m) => m.id === primary);
+                if (bad) bad.sees = false;
                 showModels();
                 next.disabled = false;
                 return;

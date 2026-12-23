@@ -111,6 +111,49 @@ function modelSettings(config, env = process.env) {
     ...config.models,
   };
 }
+// Support multiple custom models separated by commas.
+// The first model is the primary; the rest are fallbacks for auto-switch.
+function customModels(config) {
+  const model = config.models?.custom || defaults.custom;
+  if (!model) return [];
+  return model
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+}
+// Per-profile API keys are stored as one encrypted JSON map, so no key ever
+// lands in preferences.json in clear text. This reads that map defensively.
+function readProfileKeyMap(config, storage) {
+  if (!config.customProfileKeys || !storage?.decryptString) return {};
+  try {
+    const plain = storage.decryptString(
+      Buffer.from(config.customProfileKeys, "base64"),
+    );
+    const map = JSON.parse(plain);
+    return map && typeof map === "object" && !Array.isArray(map) ? map : {};
+  } catch {
+    return {};
+  }
+}
+// Resolves the saved custom model profiles into usable endpoint / key / model
+// entries. Each profile can point at a different gateway and use its own key.
+function customProfileEntries(config, storage, env = process.env) {
+  const list = Array.isArray(config.customProfiles)
+    ? config.customProfiles
+    : [];
+  const keys = readProfileKeyMap(config, storage);
+  const variable = activeVariable("custom", env);
+  const envKey = variable ? env[variable] : "";
+  return list
+    .filter((p) => p && typeof p.model === "string" && p.model.trim())
+    .map((p) => ({
+      id: p.id,
+      name: p.name || p.model.trim(),
+      baseUrl: normalizeBaseUrl(p.baseUrl || config.customBaseUrl),
+      model: p.model.trim(),
+      key: keys[p.id] || envKey,
+    }));
+}
 // A custom key only applies to its configured root, including any tenant path.
 function customEnvRoot(env) {
   if (!env.OPENSKY_CUSTOM_API_KEY || !env.OPENSKY_CUSTOM_BASE_URL) return "";
@@ -321,6 +364,9 @@ module.exports = {
   takeProviderEnvironment,
   availableKey,
   modelSettings,
+  customModels,
+  customProfileEntries,
+  readProfileKeyMap,
   credentials,
   readKey,
   saveConfig,

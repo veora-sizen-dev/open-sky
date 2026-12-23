@@ -110,6 +110,36 @@ function aiStatus() {
     ? tr("Key from {variable}", { variable: saved.env })
     : tr("Key saved on {computer}", { computer: here() });
 }
+function customModelSummary(model) {
+  const models = (model || "")
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+  if (!models.length) return tr("Not set");
+  if (models.length === 1) return models[0];
+  return tr("{primary} + {count} fallback", {
+    primary: models[0],
+    count: models.length - 1,
+  });
+}
+// The saved custom model entries. Older installs hold only a comma-separated
+// model list, so derive entries from that until the user saves the new form.
+let editingProfile = null;
+function customProfiles() {
+  const saved = prefs.customProfiles;
+  if (Array.isArray(saved)) return saved.map((p) => ({ ...p }));
+  const models = (prefs.models?.custom || prefs.model || "")
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+  return models.map((model) => ({
+    id: "",
+    name: model,
+    model,
+    baseUrl: prefs.customBaseUrl || "",
+    hasKey: Boolean(prefs.credentials?.custom?.saved),
+  }));
+}
 // Where the sound goes. Only ChatGPT works both ways without a live
 // conversation, so only there it's a choice.
 function hearing() {
@@ -261,22 +291,36 @@ const pages = {
         prefs.configured ? aiStatus() : tr("Not set up yet"),
         { value: tr("Switch") },
       ),
-      list.length > 0 && h(".lab", null, tr("Model")),
-      list.length > 0 &&
-        choices(
-          tr("Model"),
-          list.map((m, i) => ({
-            value: key(m),
-            title: m.name,
-            detail: tr(m.detail),
-            badge: !i && list.length > 1 && !live && tr("Suggested"),
-          })),
-          current,
-          attempt((value) => {
-            const at = value.indexOf(" ");
-            return connect(value.slice(0, at), value.slice(at + 1));
-          }),
-        ),
+      // A custom server can hold several models. The first is the primary
+      // one; the rest are fallbacks used when it times out or is rate
+      // limited. Edit the list on its own page.
+      prefs.provider === "custom"
+        ? section(
+            "custom-models",
+            tr("Models"),
+            customModelSummary(
+              prefs.customProfiles?.length
+                ? prefs.customProfiles.map((p) => p.name || p.model).join(",")
+                : prefs.model,
+            ),
+            { value: tr("Edit") },
+          )
+        : (list.length > 0 && h(".lab", null, tr("Model")),
+          list.length > 0 &&
+            choices(
+              tr("Model"),
+              list.map((m, i) => ({
+                value: key(m),
+                title: m.name,
+                detail: tr(m.detail),
+                badge: !i && list.length > 1 && !live && tr("Suggested"),
+              })),
+              current,
+              attempt((value) => {
+                const at = value.indexOf(" ");
+                return connect(value.slice(0, at), value.slice(at + 1));
+              }),
+            )),
       (chat ||
         browsable.includes(prefs.provider) ||
         ["custom", "ollama"].includes(prefs.provider)) &&
@@ -340,7 +384,18 @@ const pages = {
                   })),
                   prefs.model,
                   attempt(async (id) => {
-                    if (await connect(prefs.provider, id)) go("ai");
+                    if (prefs.provider === "custom") {
+                      const current = (
+                        prefs.models?.custom ||
+                        prefs.model ||
+                        ""
+                      )
+                        .split(",")
+                        .map((m) => m.trim())
+                        .filter(Boolean);
+                      if (!current.includes(id)) current.push(id);
+                      if (await connect("custom", current.join(","))) go("ai");
+                    } else if (await connect(prefs.provider, id)) go("ai");
                   }),
                 )
               : tip(
@@ -355,6 +410,202 @@ const pages = {
       (error) => list.replaceChildren(tip(tr(reason(error)), "warn")),
     );
     return [find, list];
+  },
+  "custom-models"() {
+    const profiles = customProfiles();
+    const save = (list) =>
+      attempt(() => sky.invoke("saveCustomProfiles", list).then(applyPrefs))();
+    const mini = (label, disabled, onclick, symbol) =>
+      h(
+        "button",
+        {
+          type: "button",
+          "aria-label": label,
+          title: label,
+          disabled,
+          onclick,
+          style:
+            "flex:none;width:28px;height:28px;border-radius:8px;border:1px solid var(--color-outline);background:transparent;color:var(--color-text-1);font-size:15px;line-height:1;cursor:pointer",
+        },
+        symbol,
+      );
+    const cards = profiles.map((p, i) =>
+      h(
+        "div",
+        {
+          style:
+            "padding:10px 12px;margin-bottom:8px;border-radius:var(--radius-control);background:var(--color-fill)",
+        },
+        h(
+          "div",
+          {
+            style: "display:flex;align-items:center;gap:8px;margin-bottom:6px",
+          },
+          h(
+            "span",
+            {
+              style:
+                "flex:1;min-width:0;font-size:var(--size-caption);font-weight:700;color:var(--color-primary)",
+            },
+            (i === 0 ? tr("Primary") : tr("Fallback") + " " + i) +
+              (p.name && p.name !== p.model ? " · " + p.name : ""),
+          ),
+          h(
+            "span",
+            { style: "display:flex;gap:4px;flex:none" },
+            mini(
+              tr("Move up") + " " + p.model,
+              i === 0,
+              () => {
+                const next = profiles.map((x) => ({ ...x }));
+                [next[i - 1], next[i]] = [next[i], next[i - 1]];
+                save(next);
+              },
+              "↑",
+            ),
+            mini(
+              tr("Move down") + " " + p.model,
+              i === profiles.length - 1,
+              () => {
+                const next = profiles.map((x) => ({ ...x }));
+                [next[i + 1], next[i]] = [next[i], next[i + 1]];
+                save(next);
+              },
+              "↓",
+            ),
+            mini(
+              tr("Edit") + " " + p.model,
+              false,
+              () => {
+                editingProfile = { index: i, profile: { ...p } };
+                go("custom-model-edit");
+              },
+              "✎",
+            ),
+            mini(
+              tr("Remove") + " " + p.model,
+              false,
+              () => {
+                const next = profiles
+                  .filter((_, j) => j !== i)
+                  .map((x) => ({ ...x }));
+                save(next);
+              },
+              "×",
+            ),
+          ),
+        ),
+        h("div", { style: "font-weight:600;overflow-wrap:anywhere" }, p.model),
+        h(
+          "div",
+          {
+            style:
+              "font-size:var(--size-caption);color:var(--color-text-2);overflow-wrap:anywhere;margin-top:3px",
+          },
+          (p.baseUrl || prefs.customBaseUrl || "") +
+            " · " +
+            (p.hasKey ? tr("Key saved") : tr("No key")),
+        ),
+      ),
+    );
+    return [
+      tip(
+        tr(
+          "Manage your custom models. The first is primary; if it fails (timeout, rate limit or server error), Opensky tries the others in order. Each model can have its own server address and API key.",
+        ),
+      ),
+      h("div", null, ...cards),
+      two(
+        btn("pri", tr("Add model"), () => {
+          editingProfile = {
+            index: -1,
+            profile: {
+              name: "",
+              model: "",
+              baseUrl: prefs.customBaseUrl || "",
+              hasKey: false,
+            },
+          };
+          go("custom-model-edit");
+        }),
+      ),
+    ];
+  },
+  "custom-model-edit"() {
+    const state = editingProfile || {
+      index: -1,
+      profile: { name: "", model: "", baseUrl: prefs.customBaseUrl || "" },
+    };
+    const field = (label, placeholder, value, type) => {
+      const input = h("input.field", {
+        "aria-label": label,
+        placeholder,
+        autocomplete: "off",
+        spellcheck: "false",
+        type: type || "text",
+      });
+      input.value = value;
+      return [h(".lab", null, tr(label)), input];
+    };
+    const [nameLab, name] = field(
+      "Name",
+      tr("Optional display name"),
+      state.profile.name || "",
+    );
+    const [modelLab, model] = field(
+      "Model ID",
+      tr("For example: deepseek-v4.1-flash"),
+      state.profile.model || "",
+    );
+    const [urlLab, baseUrl] = field(
+      "Base URL",
+      "https://...",
+      state.profile.baseUrl || prefs.customBaseUrl || "",
+    );
+    const [keyLab, key] = field(
+      "API key",
+      state.profile.hasKey
+        ? tr("Leave blank to keep the saved key")
+        : tr("Optional for some servers"),
+      "",
+      "password",
+    );
+    const save = quietly(async () => {
+      const profiles = customProfiles();
+      const entry = {
+        id: state.profile.id || "",
+        name: name.value.trim(),
+        model: model.value.trim(),
+        baseUrl: baseUrl.value.trim(),
+        key: key.value.trim(),
+      };
+      if (!entry.model) return;
+      if (state.index >= 0 && state.index < profiles.length)
+        profiles[state.index] = entry;
+      else profiles.push(entry);
+      await sky.invoke("saveCustomProfiles", profiles).then(applyPrefs);
+      go("custom-models");
+    });
+    return [
+      nameLab,
+      name,
+      modelLab,
+      model,
+      urlLab,
+      baseUrl,
+      keyLab,
+      key,
+      state.profile.hasKey &&
+        tip(
+          tr(
+            "An API key is already saved for this model. Leave the field blank to keep it.",
+          ),
+        ),
+      two(
+        btn("pri", tr("Save"), save),
+        btn("sec", tr("Cancel"), () => go("custom-models")),
+      ),
+    ];
   },
   switch() {
     const setup = (step) => () => sky.invoke("openSetup", step).catch(fail);
@@ -717,6 +968,8 @@ const pages = {
 const titles = {
   ai: ["Your AI", "main"],
   models: ["More models", "ai"],
+  "custom-models": ["Custom models", "ai"],
+  "custom-model-edit": ["Edit model", "custom-models"],
   switch: ["Switch AI", "ai"],
   voice: ["Voice", "main"],
   language: ["Language", "voice"],
