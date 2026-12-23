@@ -175,6 +175,28 @@ app.whenReady().then(() => {
     });
   };
 });
+function checkCompactBounds(bar) {
+  const bounds = bar.getBounds();
+  if (process.platform !== "win32") {
+    assert.deepEqual([bounds.width, bounds.height], [240, 42]);
+    return;
+  }
+
+  // Rounding both edges to DIP can add a unit even at 300% if the
+  // monitor origin is off the DIP grid. Compare physical sizes directly.
+  const { scaleFactor } = screen.getDisplayMatching(bounds);
+  const getWindowRect = require("koffi")
+    .load("user32.dll")
+    .func("int __stdcall GetWindowRect(void*, _Out_ int32_t*)");
+  const rect = new Int32Array(4);
+  assert.ok(getWindowRect(bar.getNativeWindowHandle().readBigUInt64LE(), rect));
+  const [left, top, right, bottom] = rect;
+  assert.deepEqual(
+    [right - left, bottom - top],
+    [Math.round(240 * scaleFactor), Math.round(42 * scaleFactor)],
+  );
+}
+
 require("../app/main");
 assert.equal(process.env.OPENSKY_CUSTOM_API_KEY, undefined);
 app
@@ -1163,10 +1185,7 @@ app
     // An invisible larger window could still intercept desktop clicks.
     await run('over = false; closeSheet(); show("idle")');
     await check("innerWidth === 240 && innerHeight === 42");
-    assert.deepEqual(
-      [bar.getBounds().width, bar.getBounds().height],
-      [240, 42],
-    );
+    checkCompactBounds(bar);
     await run('finish({ kind: "reply", text: "مرحبا ".repeat(200) })');
     await check("innerHeight > 200 && innerHeight < 340 && innerWidth === 352");
     const reply = 'document.querySelector(".reply")';
@@ -1274,7 +1293,8 @@ app
           return r.x + r.width / 2;
         })()`);
         await check('$("gear").offsetWidth === 30');
-        assert.equal(bar.getBounds().width, 240);
+        if (process.platform === "win32") checkCompactBounds(bar);
+        else assert.equal(bar.getBounds().width, 240);
         await check(
           `!$("go").hidden && $("go").contains(document.elementFromPoint(${micCenter}, 21))`,
         );
