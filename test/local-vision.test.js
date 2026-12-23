@@ -420,7 +420,7 @@ test("a question to the private model is answered and can never click", async ()
   // Even a reply that looks like an action stays words on the screen.
   const click = '{"steps":[{"action":"click","x":500,"y":500}]}';
   const { client, errors, done, requests, actions } = onDevice([
-    { kind: "question" },
+    { kind: "answer" },
     click,
   ]);
   await client.ask("Where did I go over budget?");
@@ -435,12 +435,40 @@ test("a question to the private model is answered and can never click", async ()
   assert(requests.every((r) => r.url.startsWith("http://127.0.0.1:1/secret/")));
 });
 
+test("the private model learns from examples what it should do and what it should explain", async () => {
+  const { client, errors, requests, actions } = onDevice([
+    { kind: "do" },
+    { steps: [{ action: "click", x: 155, y: 927, effect: "none" }] },
+    { answer: "Done" },
+  ]);
+  await client.ask("Pause the video");
+  assert.deepEqual(errors, []);
+  assert.equal(actions.length, 1);
+  const [sorting, task] = requests;
+  const { kind } = sorting.response_format.json_schema.schema.properties;
+  // Only the last message is what the person said.
+  const [rules, ...examples] = sorting.messages.slice(0, -1);
+  assert.deepEqual(sorting.messages.at(-1), {
+    role: "user",
+    content: "Pause the video",
+  });
+  assert.equal(rules.role, "system");
+  const shown = examples.filter(({ role }) => role === "assistant");
+  assert.equal(shown.length, examples.length / 2);
+  assert.deepEqual(
+    new Set(shown.map(({ content }) => JSON.parse(content).kind)),
+    new Set(kind.enum),
+  );
+  // The examples must not look like earlier requests once it acts.
+  assert(!JSON.stringify(task.messages).includes(examples[0].content));
+});
+
 test("the private model never repeats a click, or claims that it worked", async () => {
   const step = {
     steps: [{ action: "click", x: 500, y: 500, effect: "none" }],
   };
   const { client, errors, done, actions } = onDevice([
-    { kind: "task" },
+    { kind: "do" },
     step,
     { steps: [{ ...step.steps[0], x: 510, y: 495 }] },
   ]);
@@ -457,7 +485,7 @@ test("the private model may choose a click again that wasn't sent", async () => 
   const sent = [];
   let calls = 0;
   const { client, errors, done } = onDevice(
-    [{ kind: "task" }, reply, reply, reply],
+    [{ kind: "do" }, reply, reply, reply],
     {
       observe: async () => "",
       bind: () => {
@@ -481,7 +509,7 @@ test("the private model may choose a click again that wasn't sent", async () => 
 test("a rejected plan cannot erase the private model's last click", async () => {
   const step = { action: "click", x: 510, y: 312, effect: "none" };
   const { client, actions, done, errors } = onDevice([
-    { kind: "task" },
+    { kind: "do" },
     { steps: [step] },
     { steps: [{ action: "open", text: "unlisted-app", effect: "none" }] },
     { steps: [step] },
@@ -494,7 +522,7 @@ test("a rejected plan cannot erase the private model's last click", async () => 
 
 test("the private model finishes when it says so", async () => {
   const { client, done, actions } = onDevice([
-    { kind: "task" },
+    { kind: "do" },
     { steps: [{ action: "scroll", dy: 600, effect: "none" }] },
     { answer: "Done" },
   ]);
@@ -507,7 +535,7 @@ test("Stop during private model startup skips sorting and leaves the next turn a
   const startup = Promise.withResolvers();
   let starts = 0;
   const { client, requests, actions, done, errors } = onDevice(
-    [{ kind: "question" }, "A blank editor."],
+    [{ kind: "answer" }, "A blank editor."],
     {
       server: () => {
         starts++;
@@ -529,7 +557,7 @@ test("Stop during private model startup skips sorting and leaves the next turn a
 
 test("stopping the private model while it sorts prevents everything after it", async () => {
   const { client, requests, actions, done, errors } = onDevice([
-    { kind: "task" },
+    { kind: "do" },
   ]);
   const request = client.request;
   client.request = (...args) => {
@@ -550,7 +578,7 @@ test("the on-device schema allows references only with sharing, and compares fre
     const sent = [];
     const { client, requests, actions, done, errors } = onDevice(
       [
-        { kind: "task" },
+        { kind: "do" },
         { steps: select("c111111111111-1") },
         { steps: select("c222222222222-1") },
       ],

@@ -9,6 +9,8 @@ const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
 const { Subscription } = require("../app/codex");
+const LocalVision = require("../app/local-vision");
+const { OnDevice, model } = require("../app/on-device");
 const { jpeg, compositorDetail } = require("../app/controls/detail");
 const { apps, tasks, style } = require("./understanding-apps");
 
@@ -17,6 +19,13 @@ app.setPath("userData", profile);
 app.dock?.hide();
 app.commandLine.appendSwitch("force-device-scale-factor", "1");
 const [width, height] = [1440, 900];
+// The private AI on this computer instead of ChatGPT. It downloads the model
+// once, into a folder that you choose.
+const [programs, folder] = [
+  process.env.OPENSKY_LLAMA,
+  process.env.OPENSKY_MODELS,
+];
+const device = programs && new OnDevice({ programs, folder });
 const deadline = 90000;
 const codes = {
   enter: ["Enter", 13, "\r"],
@@ -117,9 +126,10 @@ async function attempt(win, task) {
   let epoch = 0;
   let turn;
   const started = performance.now();
-  const client = new Subscription(null, {
-    provider: "chatgpt",
-    model: process.env.OPENSKY_MODEL,
+  const client = new (device ? LocalVision : Subscription)(null, {
+    provider: device ? "here" : "chatgpt",
+    model: device ? model.id : process.env.OPENSKY_MODEL,
+    server: () => device.start(),
     language: "auto",
     preferences: process.env.OPENSKY_PREFERENCES || "",
     arm() {},
@@ -209,11 +219,17 @@ async function main() {
     ({ id }) => !wanted.length || wanted.includes(id),
   );
   if (!chosen.length) throw Error("Choose from " + tasks.map((t) => t.id));
+  if (device) {
+    if (!folder) throw Error("Choose a folder for the model: OPENSKY_MODELS");
+    await device.download();
+    await device.start();
+  }
   const results = [];
   const queue = chosen.values();
-  // Three hidden windows at once keep a full run to a few minutes.
+  // Three hidden windows at once keep a full run to a few minutes. The private
+  // AI answers one request at a time.
   await Promise.all(
-    [0, 1, 2].map(async () => {
+    (device ? [0] : [0, 1, 2]).map(async () => {
       const win = new BrowserWindow({
         show: false,
         useContentSize: true,
@@ -257,6 +273,7 @@ app
     },
   )
   .then((code) => {
+    device?.close();
     rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
     app.exit(code);
   });

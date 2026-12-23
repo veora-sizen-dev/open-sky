@@ -72,6 +72,24 @@ Set `OPENSKY_MODEL` for another model and `OPENSKY_SHOW=1` to see each step.
 
 These runs were on 22 December 2026 on one Mac, so a task or two can go either way. In the first of the two Astra runs, the failed task had finished its clicks when the answer didn’t arrive within 90 seconds. In 0.9.9, ChatGPT couldn’t see the picture that came back after its steps and asked for the screen again nearly every time.
 
+### The private AI on this computer
+
+The same tasks can run with the model that Opensky downloads for **Keep it on this Mac** or **this PC**. Point to the folder with `llama-server`, which is `Contents/Resources/llama` in the Mac app and `resources\llama` on Windows, and to an empty folder for the model (1.9 GB). Nothing leaves the computer except that download.
+
+```sh
+OPENSKY_LLAMA=<folder> OPENSKY_MODELS=<folder> npm run test:understanding
+OPENSKY_LLAMA=<folder> OPENSKY_MODELS=<folder> node scripts/check-sorting.js
+```
+
+The second command checks only the first decision: does somebody want something done, or explained? It has 192 short requests in nine languages. In 0.9.11 the model often explained how to do something instead of doing it, for example for “Pause the video”.
+
+| Version | Sorted correctly | Tasks passed | Median per task |
+| --- | ---: | ---: | ---: |
+| 0.9.11 | 145 of 192 | 3 of 23 | 8.0 s |
+| With examples | 182 of 192 | 6 of 23 | 5.1 s |
+
+These runs were on 23 December 2026 on one Mac with an M3 Max, which was busy with other work during the first one. The model is small. It finds single buttons well and often loses its way in longer tasks.
+
 ## Reading a result
 
 The commands print one JSON line per case and a summary. The window test then reports the daily report and inventory cases separately. Any mismatch fails the run. A wrong action is an unexpected click or a click on a different control at that point in the sequence. A missing click also fails its case. A false pause is an interruption in a case expected to complete. The gate requires every case to pass, zero wrong actions and zero false pauses.
