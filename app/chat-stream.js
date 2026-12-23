@@ -86,9 +86,11 @@ function appendTool(call, part) {
   )
     throw Error("Unsupported tool request.");
   if (part.id != null) {
-    if (typeof part.id !== "string" || (call.id && call.id !== part.id))
+    // Some providers send the ID once and leave it blank on later pieces.
+    const other = part.id !== "" && part.id !== call.id;
+    if (typeof part.id !== "string" || (call.id && other))
       throw Error("Unsupported tool request.");
-    call.id = part.id;
+    if (part.id) call.id = part.id;
   }
   const fn = part.function ?? {};
   if (!object(fn)) invalid();

@@ -188,6 +188,30 @@ test("streams accumulated display text across UTF-8 and CRLF boundaries", async 
   assert.equal(stream.cancelled, 1);
 });
 
+test("a blank call ID after the first piece keeps the original", async () => {
+  // Qwen repeats the ID and name as empty strings on every later piece.
+  const later = (text, id = "") =>
+    delta(calls({ index: 0, id, function: { name: "", arguments: text } }));
+  const first = delta(calls(tool(args.slice(0, 8))));
+  const { index: _index, ...whole } = tool(args);
+  const message = await readMessage(
+    response(first + later(args.slice(8, 20)) + later(args.slice(20)) + finish),
+  );
+  assert.deepEqual(message.tool_calls, [whole]);
+
+  // A blank piece doesn't let another ID in, and a call still needs one.
+  const rest = args.slice(8);
+  for (const data of [
+    first + later("") + later(rest, "call-2") + finish,
+    first + later(rest, " ") + finish,
+    first + later(rest, 1) + finish,
+    delta(calls({ ...tool(args.slice(0, 8)), id: "" })) + later(rest) + finish,
+  ])
+    await assert.rejects(readMessage(response(data)), {
+      message: "Unsupported tool request.",
+    });
+});
+
 test("a tool may finish with its final fragment in the same event", async () => {
   const data =
     event({ choices: [], usage: {} }) +
