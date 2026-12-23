@@ -376,11 +376,15 @@ function linux(env = process.env, exec = run) {
         for (let i = 0; i < count; i++)
           await exec("wlrctl", ["pointer", "click", button]);
       } else
+        // xdotool also waits after the last click, 100 ms unless told otherwise.
+        // A key the person presses meanwhile looks as if it came before the
+        // click, and the text that follows would go wherever that key led.
         await exec("xdotool", [
           "click",
           "--clearmodifiers",
           "--repeat",
           String(count),
+          ...(count === 1 ? ["--delay", "12"] : []),
           button === "right" ? "3" : "1",
         ]);
     },

@@ -322,7 +322,7 @@ test("X11 keeps approval modifiers out of clicks and wheel events", async () => 
   await driver.scroll(0);
   assert.deepEqual(calls, [
     ["click", "--clearmodifiers", "--repeat", "2", "1"],
-    ["click", "--clearmodifiers", "--repeat", "1", "3"],
+    ["click", "--clearmodifiers", "--repeat", "1", "--delay", "12", "3"],
     ["click", "--clearmodifiers", "--repeat", "3", "--delay", "12", "4"],
     ["click", "--clearmodifiers", "--repeat", "1", "--delay", "12", "5"],
   ]);
