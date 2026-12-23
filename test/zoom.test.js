@@ -75,12 +75,15 @@ function chat(steps, id) {
 test("model tools need a known effect on every step before the first action", async () => {
   for (const effect of [undefined, null, "unknown", 0]) {
     const { callbacks, log } = setup();
+    let calls = 0;
+    // The one correction it may ask for doesn't help here.
     const client = new CustomGateway("", callbacks, async () =>
-      chat([click, { action: "press", text: "Enter", effect }], "bad"),
+      chat([click, { action: "press", text: "Enter", effect }], ++calls),
     );
     await client.ask("Select the item and continue");
     assert.deepEqual(log.actions, []);
     assert.deepEqual(log.errors, ["The model sent an invalid response."]);
+    assert.equal(calls, 2);
     client.close();
   }
   // A built-in command does not come from the model's tool protocol.

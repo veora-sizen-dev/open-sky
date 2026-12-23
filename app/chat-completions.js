@@ -6,7 +6,7 @@ const {
   tool,
   validate,
   maxSteps,
-  InvalidStepCount,
+  InvalidEffect,
   LocalCommands,
 } = require("./commands");
 const { View, desktopTool } = require("./zoom");
@@ -68,6 +68,9 @@ function requestFailure(error) {
 const interrupted =
   "The user interrupted this before it was finished. Some of it may be done. Continue it only if the next request is about it.";
 class ChatCompletions {
+  // Mistakes in a plan that the model may correct once before anything runs.
+  static correctable = [];
+
   constructor(key, callbacks, request = fetch) {
     Object.assign(this, callbacks);
     this.shortcuts ??= new LocalCommands();
@@ -248,18 +251,21 @@ class ChatCompletions {
           next = view.resolve(parsed?.steps);
         } catch (error) {
           if (
-            !this.constructor.correctBatchSize ||
             correctionRound !== undefined ||
-            !(error instanceof InvalidStepCount)
+            !this.constructor.correctable.some((e) => error instanceof e)
           )
             throw error;
           // Discard even a string that looks like steps. Only a fresh
           // tool call can supply actions, within the same round limit.
           correctionRound = i + 1;
           const size = box ? "one step" : `1 to ${maxSteps} steps`;
+          const fix =
+            error instanceof InvalidEffect
+              ? "Give every step an effect from the list, also a label or a box. Use none if it causes nothing."
+              : "";
           messages.at(-1).content.push({
             type: "text",
-            text: `Nothing ran in your last call. Do not repeat earlier actions. Send a steps array with ${size} in the next desktop call, or answer in text if no action is needed.`,
+            text: `Nothing ran in your last call. Do not repeat earlier actions. Send a steps array with ${size} in the next desktop call, or answer in text if no action is needed.${fix && " " + fix}`,
           });
           continue;
         }

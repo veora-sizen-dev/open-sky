@@ -1,5 +1,6 @@
 const { WhisperGateway } = require("./vercel");
 const { validModel, hasCapability } = require("./providers");
+const { InvalidStepCount } = require("./commands");
 
 const base = "https://api.deepseek.com";
 async function deepseekModels(key, request = fetch) {
@@ -23,7 +24,7 @@ async function deepseekModels(key, request = fetch) {
 
 class DeepSeek extends WhisperGateway {
   static stream = true;
-  static correctBatchSize = true;
+  static correctable = [InvalidStepCount];
   static label = "DeepSeek";
   static endpoint = base + "/chat/completions";
   // Thinking is on by default and would need reasoning_content round-trips.

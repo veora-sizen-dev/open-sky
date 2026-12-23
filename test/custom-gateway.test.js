@@ -220,3 +220,123 @@ test("a local gateway gets the transcript, tools and updated image, and cannot r
   assert.equal(requests.length, 3);
   assert.equal(requests.at(-1).path, "/redirect/chat/completions");
 });
+
+const chat = (message, finish_reason) =>
+  Response.json({ choices: [{ message, finish_reason }] });
+const desktop = (id, steps) =>
+  chat(
+    {
+      tool_calls: [
+        {
+          id,
+          function: { name: "desktop", arguments: JSON.stringify({ steps }) },
+        },
+      ],
+    },
+    "tool_calls",
+  );
+const gateway = (request, callbacks) =>
+  new CustomGateway(
+    "",
+    {
+      baseUrl: root,
+      model: "vision/model",
+      preferences: "",
+      arm() {},
+      cancel() {},
+      status() {},
+      frame: async () => "frame",
+      act: assert.fail,
+      done: assert.fail,
+      error: assert.fail,
+      ...callbacks,
+    },
+    request,
+  );
+
+test("a custom gateway can name a missing effect once on the original screen", async () => {
+  const click = { action: "click", x: 229, y: 611 };
+  const valid = { ...click, effect: "none" };
+  for (const invalid of [
+    [click],
+    [{ ...click, effect: "harmless" }],
+    // The valid first step must not run on its own.
+    [valid, { action: "label", x: 5, y: 5, text: "Here" }],
+  ]) {
+    const requests = [],
+      actions = [],
+      answers = [];
+    let frames = 0,
+      arms = 0;
+    await gateway(
+      async (_, init) => {
+        requests.push(JSON.parse(init.body).messages.at(-1).content);
+        if (requests.length === 1) return desktop("bad", invalid);
+        if (requests.length === 2) return desktop("fixed", [valid]);
+        return chat({ content: "Done" }, "stop");
+      },
+      {
+        arm: () => ++arms,
+        frame: async () => "frame-" + ++frames,
+        bind: (frame) => (steps) => void actions.push({ frame, steps }),
+        done: (answer) => answers.push(answer),
+      },
+    ).ask("Press Save");
+    assert.deepEqual(actions, [{ frame: "frame-1", steps: [valid] }]);
+    assert.deepEqual(answers, ["Done"]);
+    assert.equal(frames, 2);
+    assert.equal(arms, 2);
+    assert.deepEqual(requests[1].slice(0, -1), requests[0]);
+    assert.match(requests[1].at(-1).text, /Nothing ran.*every step an effect/);
+    assert.equal(requests[2].at(-1).image_url.url, "frame-2");
+  }
+});
+
+test("a custom gateway gets no second correction and none for other mistakes", async () => {
+  const click = { action: "click", x: 5, y: 10 };
+  for (const [steps, id, expected, count] of [
+    [[click], "new", /invalid response/, 2],
+    [[click], "first", /Duplicate tool request/, 2],
+    [[], "new", /Expected 1–8 actions/, 1],
+    [[{ ...click, x: 4000, effect: "none" }], "new", /Invalid position/, 1],
+    [[{ action: "click_control", ref: "c1" }], "new", /Unsupported action/, 1],
+  ]) {
+    const errors = [];
+    let calls = 0;
+    await gateway(async () => desktop(calls++ ? id : "first", steps), {
+      error: (message) => errors.push(message),
+    }).ask("Press Save");
+    assert.equal(calls, count);
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], expected);
+  }
+});
+
+test("Stop or a changed target discards a custom gateway’s correction", async () => {
+  for (const stop of [true, false]) {
+    let calls = 0;
+    const errors = [];
+    const bot = gateway(
+      async () => {
+        if (++calls === 1)
+          return desktop("bad", [{ action: "click", x: 5, y: 10 }]);
+        if (stop) bot.interrupt();
+        return desktop("late", [
+          { action: "click", x: 5, y: 10, effect: "none" },
+        ]);
+      },
+      {
+        bind: () => () => {
+          throw Error("Paused · The target changed. Ask again.");
+        },
+        error: (message) => errors.push(message),
+      },
+    );
+    await bot.ask("Press Save");
+    assert.equal(calls, 2);
+    assert.deepEqual(
+      errors,
+      stop ? [] : ["Paused · The target changed. Ask again."],
+    );
+  }
+});

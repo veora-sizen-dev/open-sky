@@ -3,6 +3,7 @@ const { complete } = require("./complete");
 const { ready, transcribe } = require("./local-services");
 const { normalizeBaseUrl, chatCompletionsPath } = require("./gateway-url");
 const { validModel, hasCapability } = require("./providers");
+const { InvalidEffect } = require("./commands");
 
 const base = "https://ai-gateway.vercel.sh/v1";
 async function gatewayModels(request = fetch) {
@@ -52,6 +53,9 @@ class Vercel extends WhisperGateway {
 
 class CustomGateway extends WhisperGateway {
   static label = "Custom gateway";
+  // Many servers don't enforce the tool's schema, so a model can leave out
+  // a required field.
+  static correctable = [InvalidEffect];
 
   constructor(key, options, request) {
     super(key, options, request);
