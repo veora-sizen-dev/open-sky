@@ -496,13 +496,15 @@ test("only the expected program leaves the ChatGPT connector's package", async (
   await assert.rejects(extract(archive, wanted, output), { kind: "changed" });
 });
 
-// Only the network is replaced. Exercise the installer on both package layouts.
+// Only the network is replaced. Exercise the installer on every package layout.
 for (const [platform, arch, target, ext] of [
   ["win32", "x64", "x86_64-pc-windows-msvc", ".exe"],
   ["darwin", "arm64", "aarch64-apple-darwin", ""],
+  ["linux", "x64", "x86_64-unknown-linux-musl", ""],
+  ["linux", "arm64", "aarch64-unknown-linux-musl", ""],
 ])
   test(
-    platform + " connector installs and repairs the desktop host",
+    platform + "-" + arch + " connector installs and repairs the desktop host",
     async (t) => {
       const dir = folder(t);
       const cli = "codex" + ext,

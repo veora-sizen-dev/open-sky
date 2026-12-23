@@ -72,7 +72,7 @@ Some topics have their own document, and this guide links to it instead of repea
 | Feature | Mac | Windows | Linux | Good to know |
 | --- | :-: | :-: | :-: | --- |
 | [Setup](#setup) | ✅ | 🟡 | 🟡 | The 0.9 look still needs a try on real Windows and Linux desktops |
-| [ChatGPT](#your-ai) | ✅ | 🟡 | 🟡 | Mac and Windows get the connector installed for them. On Linux, people install Codex themselves |
+| [ChatGPT](#your-ai) | ✅ | 🟡 | 🟡 | Opensky gets the connector for people who don’t have Codex |
 | [Private AI on this computer](#your-ai) | ✅ | 🟡 | ➖ | Not measured yet on a PC without a graphics card. Linux can use [its own server](docs/local.md) |
 | [API keys and your own server](#your-ai) | ✅ | ✅ | ✅ | |
 | [Live conversation](#your-ai) | ✅ | ✅ | ✅ | Google, OpenAI and OpenRouter keys |
@@ -1232,7 +1232,7 @@ Things we know about. [The roadmap](ROADMAP.md) says what comes next, and [the o
 | The 0.9 look needs a try on real Windows and Linux desktops | [Setup](#setup) |
 | We need a result from Windows 11 with Smart App Control on | [Windows](#windows-mac-and-linux) |
 | The private AI hasn’t been measured on a PC without a graphics card | [Your AI](#your-ai) |
-| The ChatGPT connector needs a try on a computer that never had it | [Your AI](#your-ai) |
+| On Windows and Linux, the ChatGPT connector arrives on a new computer and starts. Signing in with it needs a try there | [Your AI](#your-ai) |
 | The tile you drag into System Settings stays at the bottom of the screen. It should follow the window | [Permissions](#permissions) |
 | The cursor and highlight ring from the design aren’t built. The pointer mark does both jobs | [Pointing things out](#pointing-things-out) |
 | Numbers, and finding a button by its name, don’t work on Wayland | [Numbers](#numbers) |
