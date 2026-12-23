@@ -494,6 +494,16 @@ test("only the expected program leaves the ChatGPT connector's package", async (
   assert.equal(fs.existsSync(path.join(dir, "../outside")), false);
   fs.writeFileSync(archive, tar([["package/other", Buffer.from("x")]]));
   await assert.rejects(extract(archive, wanted, output), { kind: "changed" });
+  // A full disk is no trouble with the connection. Nothing half-written stays.
+  fs.writeFileSync(archive, tar([[wanted, Buffer.from("program")]]));
+  fs.rmSync(output, { force: true });
+  t.mock.method(fs, "writeSync", () => {
+    throw Object.assign(Error("no space left on device"), { code: "ENOSPC" });
+  });
+  await assert.rejects(extract(archive, wanted, output), { kind: "space" });
+  assert.deepEqual(fs.readdirSync(path.dirname(output)), [
+    path.basename(archive),
+  ]);
 });
 
 // Only the network is replaced. Exercise the installer on both package layouts.

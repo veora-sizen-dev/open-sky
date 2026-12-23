@@ -118,6 +118,9 @@ async function extract(archive, name, output) {
     await pipeline(fs.createReadStream(archive), createGunzip(), file);
     if (!file.found) throw new DownloadError("changed");
     fs.renameSync(file.output, output);
+  } catch (error) {
+    // Unpacked, it needs more room than the download that just fitted.
+    throw error.code === "ENOSPC" ? new DownloadError("space") : error;
   } finally {
     fs.rmSync(file.output, { force: true });
   }
