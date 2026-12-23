@@ -52,7 +52,7 @@ For regular use I allowed 20 seconds of sharing per request, or 10 minutes in an
 
 The calculator uses the same published rates for [Gemini 4 Live on Google AI Studio](https://aistudio.google.com/docs/models/gemini-4-live#pricing) and [Gemini 3.8 Live on OpenRouter](https://openrouter.ai/google/gemini-3.8-live). The two services can count image tokens and handle history differently. I used paid rates even where a free quota is available.
 
-- **Mic and screen.** The estimate counts 25 audio tokens per second for the entire session and one new frame every two seconds at 258 tokens per frame. Opensky skips identical frames. Video and scrolling can push uploads closer to one frame per second. Each batch of actions adds a fresh image.
+- **Mic and screen.** The estimate counts 25 audio tokens per second for the entire session and one new frame every two seconds at 258 tokens per frame. Opensky skips identical frames. Video and scrolling can push uploads closer to one frame per second. Each batch of actions adds a fresh image. Direct from Google, Opensky now asks for [280 tokens per frame](https://aistudio.google.com/docs/media-resolution#token-counts), so that small buttons aren’t blurry. That adds about 5% to these examples.
 - **Replies.** Gemini Live generates audio even though Opensky shows you the transcript. I allowed two seconds of generated speech per command and 100 text tokens per response for tool arguments, reasoning and transcripts.
 - **History.** The calculator assumes the provider [processes the session history again](https://docs.cloud.google.com/gemini/platform/models/live-api/best-practices) for each response. That includes instructions, earlier frames, audio and the results of desktop actions.
 
